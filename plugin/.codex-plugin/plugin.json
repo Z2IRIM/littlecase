@@ -1,0 +1,13 @@
+{
+  "name": "littlecase",
+  "version": "0.1.0",
+  "description": "按需向已配对的 LittleCase 私有收件箱投递消息、文件和交互。",
+  "license": "GPL-3.0-only",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "LittleCase",
+    "shortDescription": "将本次任务的成果或问题送到自己的设备",
+    "category": "Productivity"
+  }
+}

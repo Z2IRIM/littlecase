@@ -7,6 +7,7 @@ import { Compose,type Panel } from './Compose'
 import { Timeline,useTimeline } from './Timeline'
 import { Transfers } from './Transfers'
 import { Detail } from './Detail'
+import type { Drafts } from './Interaction'
 import './inbox.css'
 import './app.css'
 
@@ -83,6 +84,7 @@ function Inbox({session,online,refresh,revision}:{
   const [panel,open]=useState<Panel>()
   const [draft,edit]=useState('')
   const [message,notice]=useState('')
+  const [drafts]=useState<Drafts>(()=>new Map())
   const model=useTimeline(revision)
   const write=useCallback((text?:string)=>{
     if(text)edit(old=>old+text)
@@ -110,7 +112,7 @@ function Inbox({session,online,refresh,revision}:{
       </aside>
       <section className="lc-view" aria-label="条目详情" ref={model.view}>
         <button className="lc-back" onClick={model.back}>{mark('back')}收件箱</button>
-        {model.item?<Detail item={model.item} key={model.item.id} notice={notice}/>:
+        {model.item?<Detail item={model.item} key={model.item.id} notice={notice} drafts={drafts} reload={model.reload}/>:
           <div className="lc-empty">{model.detailError || (model.selected?'正在读取…':'选择条目查看详情')}</div>}
       </section>
     </main>

@@ -1,6 +1,8 @@
 import { useEffect,useState } from 'react'
 import { copyText,disconnected,types,stamp,shortTime,size,type Stored,type Item,type Notice } from './api'
 import { mark } from './marks'
+import { ChartView } from './ChartView'
+import { Interaction,type Drafts } from './Interaction'
 
 // Refresh preview status independently of the full feed. Never interpret uploaded text as markup.
 function PlainFile({url}:{url:string}) {
@@ -65,7 +67,8 @@ export function FileView({file}:{file:Stored}) {
 }
 
 // Keep the title, sender and acknowledgement separate from the submitted data.
-export function Detail({item,notice}:{item:Item;notice:Notice}) {
+export function Detail({item,notice,drafts,reload}:{item:Item;notice:Notice;drafts:Drafts;reload:()=>void}) {
+  const [opened,expand]=useState('')
   return <article className="lc-detail">
     <div className="lc-source">
       {mark(item.category==='agents'?'agent':'devices')}<strong>{item.source}</strong>
@@ -74,6 +77,27 @@ export function Detail({item,notice}:{item:Item;notice:Notice}) {
       <span className="lc-flag lc-type">{types[item.type]}</span>
     </div>
     <h1>{item.title}</h1>
+    {item.category==='agents' && <>
+      {item.text && <p className="agent-text">{item.text}</p>}
+      {item.chart && <ChartView chart={item.chart}/>}
+      {item.fields && <Interaction item={item} drafts={drafts} reload={reload}/>}
+      {item.type==='report' && <>
+        <h3 className="lc-subtitle">已验证</h3>
+        {item.verified?.length?item.verified.map((s,i)=><p key={i}>{s}</p>):<p>未提供</p>}
+        <h3 className="lc-subtitle">未验证</h3>
+        {item.unverified?.length?item.unverified.map((s,i)=><p key={i}>{s}</p>):<p>未提供</p>}
+      </>}
+      {!!item.attachments?.length && <>
+        <h3 className="lc-subtitle">附件</h3>
+        {item.attachments.map((a,i)=><div key={i}>
+          <button className="lc-attachment" disabled={a.state!=='ready'} aria-expanded={a.id===opened}
+            onClick={()=>expand(a.id && opened!==a.id?a.id:'')}>
+            {mark('file')}{a.name}<span className="lc-small">{a.state==='ready'?size(a.bytes):a.state==='expired'?'已过期':'附件缺失'}</span>
+          </button>
+          {a.id && opened===a.id && <FileView file={a}/>}
+        </div>)}
+      </>}
+    </>}
     {item.file && <FileView file={item.file}/>}
     {item.type==='text' && <><pre className="lc-message">{item.text}</pre>
       <div className="lc-actions"><button className="lc-blue" onClick={()=>copyText(item.text!,notice)}>{mark('text')}复制</button></div></>}

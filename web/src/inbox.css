@@ -101,8 +101,6 @@
 #root .lc-plot .lc-switch button {font-size:12px;padding:4px 10px}
 #root .lc-legend {display:flex;gap:14px;align-items:center;font-size:12px;color:var(--dim);margin:7px 0;flex-wrap:wrap}
 #root .lc-legend span {display:inline-flex;gap:5px;align-items:center}
-#root .lc-legend span:before {content:"";width:8px;height:8px;border-radius:50%;background:var(--uk)}
-#root .lc-legend span+span:before {background:var(--de);border-radius:1px}
 #root .lc-legend time {margin-left:auto;font-size:12px}
 #root .lc-graph {height:160px;position:relative}
 #root .lc-graph svg {width:100%;height:100%;display:block;overflow:visible}

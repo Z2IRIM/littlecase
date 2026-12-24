@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "littlecase": {
+      "command": "node",
+      "cwd": ".",
+      "args": [
+        "./mcp.mjs",
+        "--codex"
+      ],
+      "env_vars": [
+        "LC_PROFILE_DIR",
+        "LC_EXPORT_ROOT",
+        "NODE_EXTRA_CA_CERTS"
+      ]
+    }
+  }
+}

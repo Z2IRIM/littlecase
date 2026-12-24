@@ -8,6 +8,7 @@ import { cleanup,download,upload,uploadReceipt } from './files.mjs'
 import { session,detail,prior,sendText,list,updatePolicy } from './inbox.mjs'
 import { connections } from './events.mjs'
 import { exclusive } from './maintenance.mjs'
+import * as interaction from './agents.mjs'
 
 const headers = {
   'Cache-Control':'private, no-store',
@@ -124,7 +125,7 @@ function reply(res,status,result) {
 }
 
 // One HTTPS service owns file publication, expiry sweeps and live stream invalidation.
-export function application(config,agents) {
+export function application(config,agents=interaction) {
   const origin = new URL(config.origin)
   requireThat(origin.protocol==='https:' && origin.href===origin.origin+'/','请指定 HTTPS 服务根地址')
   const store = openStore(config.data)

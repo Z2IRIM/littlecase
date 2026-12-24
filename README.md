@@ -2,7 +2,7 @@
 
 LittleCase 是一个自托管的私人收件箱。你可以在电脑上放入文件，关机后用手机取走，也可以从手机发回一段文字，在电脑上一键复制。
 
-**初版开发中。** 私有 HTTPS 服务和 Web 收件箱已可运行。请按[部署手册](./docs/service/operations.md)准备可信证书、独立存储、时长和大小上限。平台与实测范围见[验证记录](./docs/planning/verification.md)。
+**初版开发中。** 私有 HTTPS 服务、Web 收件箱及 [Codex 插件与 MCP 工具](./docs/service/agents.md)已可运行。请按[部署手册](./docs/service/operations.md)准备可信证书、独立存储、时长和大小上限。平台与实测范围见[验证记录](./docs/planning/verification.md)。
 
 ## 计划支持的用法
 
