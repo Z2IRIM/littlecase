@@ -90,16 +90,17 @@ def source_files():
     return files
 
 
-def target(name, folder, files, products):
+def target(name, folder, files, products, assets):
     """Embed the two extensions in the app with explicit native target dependencies."""
     plists(folder)
     app = name == APP
     sources = [obj(name+":"+rel,"PBXBuildFile",fileRef=file) for rel,file in files.items()
                if rel.split("/")[0] in ("Shared",folder)]
+    resources = [obj("AppAssets", "PBXBuildFile", fileRef=assets)] if app else []
     phases = []
-    for kind in ["Sources","Frameworks","Resources"]:
+    for kind, inputs in [("Sources",sources), ("Frameworks",[]), ("Resources",resources)]:
         phases.append(obj(name+kind,"PBX"+kind+"BuildPhase",buildActionMask=2147483647,
-                          files=sources if kind=="Sources" else [],runOnlyForDeploymentPostprocessing=0))
+                          files=inputs,runOnlyForDeploymentPostprocessing=0))
     deps = []
     if app:
         embeds=[]
@@ -116,6 +117,8 @@ def target(name, folder, files, products):
                   PRODUCT_BUNDLE_IDENTIFIER="$(LC_IDENTIFIER)"+("" if app else "."+folder),
                   SKIP_INSTALL="NO" if app else "YES",APPLICATION_EXTENSION_API_ONLY="NO" if app else "YES",
                   LD_RUNPATH_SEARCH_PATHS=["$(inherited)","@executable_path/Frameworks","@executable_path/../../Frameworks"])
+    if app:
+        settings["ASSETCATALOG_COMPILER_APPICON_NAME"] = "AppIcon"
     return obj(name,"PBXNativeTarget",buildConfigurationList=configs(name,settings),buildPhases=phases,
                buildRules=[],dependencies=deps,name=name,productName=name,productReference=products[name],
                productType="com.apple.product-type."+("application" if app else "app-extension"))
@@ -130,8 +133,10 @@ def main():
                          path=name+(".app" if name==APP else ".appex"),sourceTree="BUILT_PRODUCTS_DIR")
                 for name in TARGETS}
     products_group = obj("Products","PBXGroup",children=list(products.values()),name="Products",sourceTree="<group>")
-    group = obj("Files","PBXGroup",children=list(files.values())+[products_group],sourceTree="<group>")
-    targets = [target(t,f,files,products) for t,f in TARGETS.items()]
+    assets = obj("Assets","PBXFileReference",path="App/Assets.xcassets",
+                 lastKnownFileType="folder.assetcatalog",sourceTree="SOURCE_ROOT")
+    group = obj("Files","PBXGroup",children=list(files.values())+[assets,products_group],sourceTree="<group>")
+    targets = [target(t,f,files,products,assets) for t,f in TARGETS.items()]
     settings = dict(SDKROOT="iphoneos",SUPPORTED_PLATFORMS="iphoneos iphonesimulator",IPHONEOS_DEPLOYMENT_TARGET="17.0",
                     TARGETED_DEVICE_FAMILY="1",SWIFT_VERSION="5.0",CLANG_ENABLE_MODULES="YES",
                     LC_IDENTIFIER="org.littlecase.mobile",MARKETING_VERSION="0.1.0",CURRENT_PROJECT_VERSION="1")

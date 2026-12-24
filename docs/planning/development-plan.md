@@ -4,7 +4,7 @@
 
 产品范围以[产品规则](../product/LittleCase-需求与交互方案.md#1-已确认的产品规则)和[已确认的界面与交互](../product/LittleCase-需求与交互方案.md#3-已确认的界面与交互)为准。沿用该稿的 G0–G5 编号，[需求原稿](../product/私人收件箱开发需求文档.md)保留 W、I、A 编号供追踪。原稿 G3 的 iOS 工作归入 G4，原稿 G4 的问答拆到 G2、G4 与可选 G5。第 4 节区分已确认的规则与待核实条件。工时为初始估计。
 
-当前交付为 0.1.0 开发版。G1–G4 均有实现，保留原始验收条件不降级。已提供[桌面构建与安装](../frontend/desktop.md)和 [iPhone 工程及扩展](../frontend/ios.md)。开发版未做公网部署与正式签名，平台差异和互通覆盖按[验证记录](./verification.md)逐项核对。
+当前交付为 0.1.0 开发版。G1–G4 均有实现，已提供[桌面构建与安装](../frontend/desktop.md)和 [iPhone 工程及扩展](../frontend/ios.md)。本轮优先验收 Mac 和模拟器，Web、Windows、macOS 与 iPhone 模拟器已完成同实例的 12 个方向收发。iPhone 真机、签名和真实 APNs 后验，保留 G4 的真机退出条件。开发版未做公网部署，平台差异和互通覆盖按[验证记录](./verification.md)逐项核对。
 
 ## 1. 里程碑和依赖
 

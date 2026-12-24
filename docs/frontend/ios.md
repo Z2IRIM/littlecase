@@ -4,6 +4,7 @@
 
 - 使用 Mac 打开 [LittleCase.xcodeproj](../../ios/LittleCase.xcodeproj/project.pbxproj)。SwiftUI 应用目标为 iOS 17 及以上，面向 iPhone，使用系统框架。主应用内嵌分享扩展 LittleCaseShare 和主屏幕小组件 LittleCaseRecent。
 - 工程、Info.plist 和权限文件由 [生成脚本](../../scripts/ios-project.py)维护。添加 Swift 文件或调整生成项时用 Python 3.11 或更新版本执行 `python3 scripts/ios-project.py` 并检查差异。重新生成会覆盖在 Xcode 中手工写入这些文件的设置。
+- 主应用编译 [AppIcon 资源目录](../../ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json)，系统分享菜单也依赖该标识。图标沿用 [Web 的 Brand 图形](../../web/src/marks.tsx)，使用浅色主题的蓝底和白色收件箱。更新标识时同步维护 1024 × 1024 的不透明 PNG，尺寸变体由 [Xcode 资源目录](https://developer.apple.com/documentation/xcode/configuring-your-app-icon)生成。
 - 模拟器构建使用下列命令。真机需为三个目标选择同一开发团队，使用自己可注册的 `LC_IDENTIFIER` 前缀。应用和两个扩展使用相同的钥匙串访问组，主应用另需启用推送能力，签名后的 aps-environment 必须与服务匹配。真实团队、证书和配置描述文件留在构建环境。
 
 ```sh
@@ -11,6 +12,19 @@ xcodebuild -project ios/LittleCase.xcodeproj -scheme LittleCase \
   -destination 'generic/platform=iOS Simulator' -configuration Debug \
   -derivedDataPath "$PWD/DerivedData" build
 ```
+
+### 安装现成的模拟器包
+
+本地交付的 `LittleCase-0.1.0-ios-simulator.zip` 是 Release 模式的模拟器应用，包含 arm64 和 x86_64。它不适用于 iPhone 真机。在 Mac 上核对压缩包的 SHA-256，在空目录解压。用 Xcode 启动一个独立的测试模拟器。以下命令适用于只有一台模拟器正在运行时，若同时运行多台，将 `booted` 改为目标模拟器的标识。
+
+```sh
+ditto -xk LittleCase-0.1.0-ios-simulator.zip .
+codesign --verify --deep --strict LittleCase.app
+xcrun simctl install booted LittleCase.app
+xcrun simctl launch booted org.littlecase.mobile
+```
+
+安装包不包含测试证书、配对码或预置服务地址。实际连接需要自行部署的 HTTPS 实例。
 
 ## 使用
 
