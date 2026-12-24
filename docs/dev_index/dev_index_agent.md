@@ -1,6 +1,9 @@
 # Little Case 开发索引
 
-已确认桌面与手机收件箱前端设计及设备连接方案，尚未开始应用开发或实机验收。
+已确认桌面与手机收件箱前端设计、设备连接和初版数据规则。G1 已有实现，阶段证据和未验证范围见下文。
+
+- [私有服务运行、配对、存储和恢复](../service/operations.md)
+- [初版验证记录与覆盖范围](../planning/verification.md)
 
 - [开发计划、Gate 依赖与验收追踪](../planning/development-plan.md)
 - [产品规则、已确认交互、接入边界与验收](../product/LittleCase-需求与交互方案.md)
