@@ -8,6 +8,8 @@ npm run check
 npm run build
 ```
 
+使用已包含 `web/dist` 的服务源码压缩包时，可先核对 SHA-256，在新的专用目录解压，跳过 npm 安装和构建。确认 Node 版本合适后，从包根目录使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，用 `node server/main.mjs` 启动。源码标识见包内 SOURCE_COMMIT.txt。服务运行时仅使用 Node 内置模块。
+
 ## 首次部署
 
 在服务账户的环境中设置下列变量。不要把真实配置、证书或数据目录放入仓库。所有目录均由当前服务账户独占，使用操作系统权限和加密磁盘保护原件、数据库和备份。
