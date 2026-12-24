@@ -22,7 +22,15 @@ export function useTimeline(revision:number) {
   const lastScroll=useRef(0)
   const [hasNew,flag]=useState(false)
   const previous=useRef(0)
+  const direct=useRef('')
+  useEffect(()=>window.littlecase?.onOpen(id=>{
+    direct.current=id
+    pick(id)
+    expand(true)
+    bump(n=>n+1)
+  }),[])
   function filter(key:Partial<Filters>) {
+    direct.current=''
     set({...filters,...key})
     count(1)
     show(undefined)
@@ -47,8 +55,8 @@ export function useTimeline(revision:number) {
         if(previous.current && previous.current!==result.anchor && ((side.current?.scrollTop||0)>100 || lastScroll.current>100)) flag(true)
         previous.current=result.anchor
         show(result)
-        pick(old=>result.items.some(x=>x.id===old) || (old && result.next) ? old : result.items[0]?.id || '')
-        if (!result.total) expand(false)
+        pick(old=>direct.current || (result.items.some(x=>x.id===old) || (old && result.next) ? old : result.items[0]?.id || ''))
+        if (!result.total && !direct.current) expand(false)
         fail('')
       } catch(e){ if(!cancelled) fail((e as Error).message) }
       finally {if(!cancelled) loadingSet(false)}
@@ -65,12 +73,14 @@ export function useTimeline(revision:number) {
     return ()=>{cancelled=true}
   },[selected,revision,refresh])
   function select(id:string) {
+    direct.current=''
     lastScroll.current=side.current?.scrollTop||0
     expand(true)
     pick(id)
     if(view.current) view.current.scrollTop=0
   }
   function back(){
+    direct.current=''
     expand(false)
     requestAnimationFrame(()=>{
       if (side.current) side.current.scrollTop=lastScroll.current

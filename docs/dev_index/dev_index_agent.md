@@ -1,9 +1,11 @@
 # Little Case 开发索引
 
-已确认桌面与手机收件箱前端设计、设备连接和初版数据规则。G1、G2 已有实现，阶段证据和未验证范围见下文。
+G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
 - [私有服务运行、配对、存储和恢复](../service/operations.md)
 - [MCP、Codex 插件和交互回执](../service/agents.md)
+- [Windows 与 macOS 安装、构建和系统接口](../frontend/desktop.md)
+- [iOS 应用、分享扩展、小组件和推送](../frontend/ios.md)
 - [初版验证记录与覆盖范围](../planning/verification.md)
 
 - [开发计划、Gate 依赖与验收追踪](../planning/development-plan.md)

@@ -1,0 +1,90 @@
+"""Assemble an offline desktop archive using only a pinned, verified Electron ZIP."""
+import argparse
+import hashlib
+import json
+import plistlib
+import shutil
+import stat
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DESKTOP = ROOT / "desktop"
+MANIFEST = json.loads((DESKTOP / "package.json").read_text(encoding="utf8"))
+RUNTIME = MANIFEST["devDependencies"]["electron"]
+VERSION = MANIFEST["version"]
+
+
+def copy_runtime(archive, output, mac):
+    """Retain Electron resources, file permissions and framework symlinks."""
+    for item in archive.infolist():
+        name = item.filename
+        if name.endswith("default_app.asar") or name.endswith("electron.d.ts"):
+            continue
+        if mac:
+            if name.startswith("Electron.app/"):
+                name = name.replace("Electron.app/", "LittleCase.app/", 1)
+            if name.startswith("LittleCase.app/Contents/_CodeSignature/"):
+                continue
+        else:
+            name = "LittleCase/" + ("LittleCase.exe" if name == "electron.exe" else name)
+        with archive.open(item) as stream:
+            item.filename = name
+            if name == "LittleCase.app/Contents/Info.plist":
+                plist = plistlib.loads(stream.read())
+                plist.update(CFBundleIdentifier="org.littlecase.desktop", CFBundleName="LittleCase",
+                             CFBundleDisplayName="LittleCase", CFBundleVersion=VERSION, CFBundleShortVersionString=VERSION)
+                output.writestr(item, plistlib.dumps(plist))
+            else:
+                with output.open(item, "w") as dest:
+                    shutil.copyfileobj(stream, dest, 1024 * 1024)
+
+
+def bundle(output, mac):
+    """Ship the local renderer, native bridge, vault, license and platform installation entry."""
+    app = "LittleCase.app/Contents/Resources/app/" if mac else "LittleCase/resources/app/"
+    manifest = {k: MANIFEST[k] for k in ("name", "description", "version", "license", "author")}
+    manifest.update(main="desktop/main.mjs", productName="LittleCase")
+    output.writestr(app+"package.json", json.dumps(manifest, ensure_ascii=False))
+    files = ["desktop/main.mjs", "desktop/transport.mjs", "desktop/preload.cjs", "plugin/vault.mjs", "LICENSE"]
+    if mac:
+        files.append("plugin/keychain.swift")
+        installer = zipfile.ZipInfo("Install-LittleCase.command")
+        installer.create_system = 3
+        installer.external_attr = (stat.S_IFREG | 0o755) << 16
+        output.writestr(installer, (DESKTOP / installer.filename).read_text(encoding="utf8").replace("\r\n","\n"))
+    else:
+        output.write(DESKTOP / "Install-LittleCase.ps1", "Install-LittleCase.ps1")
+    files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"web/dist").rglob("*") if p.is_file()]
+    if "web/dist/index.html" not in files:
+        raise SystemExit("Build the web client first")
+    for name in files:
+        output.write(ROOT / name, app + name)
+
+
+def main():
+    """Fail closed on incomplete artifacts, unknown runtimes and output collisions."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("platform", choices=["win32-x64", "darwin-arm64", "darwin-x64"])
+    parser.add_argument("cache", type=Path)
+    args = parser.parse_args()
+    artifact = f"electron-v{RUNTIME}-{args.platform}.zip"
+    source = args.cache / artifact
+    expected = json.loads((DESKTOP/"node_modules/electron/checksums.json").read_text(encoding="utf8"))[artifact]
+    with source.open("rb") as data:
+        if hashlib.file_digest(data, "sha256").hexdigest() != expected:
+            raise SystemExit("Unverified runtime")
+    mac = args.platform.startswith("darwin")
+    target = ROOT / "release" / f"LittleCase-{VERSION}-{args.platform}.zip"
+    target.parent.mkdir(exist_ok=True)
+    with zipfile.ZipFile(source) as archive, zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as output:
+        copy_runtime(archive, output, mac)
+        bundle(output, mac)
+    with zipfile.ZipFile(target) as archive:
+        if archive.testzip() is not None:
+            raise SystemExit("Archive verification failed")
+    print(target.name, target.stat().st_size)
+
+
+if __name__ == "__main__":
+    main()

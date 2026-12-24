@@ -1,0 +1,125 @@
+import Foundation
+
+private final class DirectOnly: NSObject, URLSessionTaskDelegate {
+    // Never redirect a credential or share payload to another endpoint.
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
+struct API {
+    let device: Connection
+    static let network = URLSession(configuration: .ephemeral, delegate: DirectOnly(), delegateQueue: nil)
+
+    // Use system trust and a bare HTTPS origin for all traffic.
+    static func pair(_ address: String, name: String, code: String) async throws -> API {
+        guard let parts = URLComponents(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
+              parts.scheme == "https", parts.host?.isEmpty == false, parts.user == nil, parts.password == nil,
+              parts.query == nil, parts.fragment == nil, ["","/"].contains(parts.path),
+              let origin = parts.url else { throw Message("请输入 HTTPS 服务根地址") }
+        var request = URLRequest(url: origin.appendingPathComponent("api/pair"))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["kind":"mobile","name":name,"code":code.trimmingCharacters(in:.whitespacesAndNewlines)])
+        let (data, response) = try await network.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Message("配对未完成，请核对配对码") }
+        struct Paired: Decodable { let device: Device; let credentials: [String: String] }
+        let result = try JSONDecoder().decode(Paired.self, from: data)
+        guard let token = result.credentials["owner"] else { throw Message("凭据无效") }
+        let binding = Connection(origin: origin, device: result.device, token: token)
+        try binding.persist()
+        return API(device: binding)
+    }
+
+    // Build requests from internal routes, never from a downloaded link.
+    func request(_ path: String, _ method: String = "GET") -> URLRequest {
+        var r = URLRequest(url: device.origin.appendingPathComponent("api").appendingPathComponent(path))
+        r.httpMethod = method
+        r.setValue("Bearer "+device.token, forHTTPHeaderField: "Authorization")
+        return r
+    }
+
+    // Distinguish revoked devices from network failures and already resolved requests.
+    func check(_ response: URLResponse) throws {
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200, 206: return
+        case 401: device.clear(); throw Message("设备已断开，请重新配对")
+        case 409: throw Message("已在其他位置处理")
+        case 410: throw Message("原件已过期或不可用")
+        case 413: throw Message("文件超过上限")
+        case 422: throw Message("请检查字段、选项或文件名")
+        case 507: throw Message("服务存储空间不足")
+        default: throw Message("服务未完成请求")
+        }
+    }
+
+    // Route reads and bounded JSON writes through one status check.
+    func data(_ path: String, _ method: String = "GET", _ payload: Data? = nil) async throws -> Data {
+        var r = request(path,method)
+        if let payload {
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            r.httpBody = payload
+        }
+        let (data, response) = try await Self.network.data(for:r)
+        try check(response)
+        return data
+    }
+
+    // Keep list filters in a POST body and reuse the returned snapshot on pagination.
+    func page(_ query: [String: Any]) async throws -> Page {
+        let body = try JSONSerialization.data(withJSONObject:query)
+        return try JSONDecoder().decode(Page.self, from: await data("query","POST",body))
+    }
+
+    // Only the current detail is allowed to render a response.
+    func entry(_ id: String) async throws -> Entry {
+        guard UUID(uuidString:id) != nil else { throw Message("条目无效") }
+        return try JSONDecoder().decode(Entry.self, from: await data("items/"+id))
+    }
+
+    // Recover the original receipt after a lost acknowledgement without duplicating a write.
+    func published(_ op: String) async -> Bool {
+        struct Lookup: Decodable { let saved: Receipt? }
+        guard let bytes = try? await data("operations/"+op),
+              let result = try? JSONDecoder().decode(Lookup.self,from:bytes) else { return false }
+        return result.saved != nil
+    }
+
+    // Preserve clipboard whitespace. Merely entering text never invokes this method.
+    func send(_ text: String, op: String) async throws {
+        let body = try JSONEncoder().encode(["text":text,"op":op])
+        do { _ = try await data("texts","POST",body) }
+        catch { if !(await published(op)) { throw error } }
+    }
+
+    // Upload the original file from disk, including security-scoped document picker URLs.
+    func send(file: URL, name: String, op: String) async throws {
+        let scoped = file.startAccessingSecurityScopedResource()
+        defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+        var r = request("files","POST")
+        r.setValue("application/octet-stream", forHTTPHeaderField:"Content-Type")
+        r.setValue(name.addingPercentEncoding(withAllowedCharacters:.alphanumerics), forHTTPHeaderField:"X-File-Name")
+        r.setValue(op, forHTTPHeaderField:"X-Operation")
+        do {
+            let (_, response) = try await Self.network.upload(for:r,fromFile:file)
+            try check(response)
+        } catch { if !(await published(op)) { throw error } }
+    }
+
+    // Save only completed downloads; file names are never trusted as paths.
+    func save(_ file: Attachment) async throws -> URL {
+        guard let id = file.id, UUID(uuidString:id) != nil, file.state == "ready",
+              !file.name.isEmpty, ![".",".."].contains(file.name), !file.name.contains("/"),
+              !file.name.contains("\\") else { throw Message("文件不可用") }
+        let (tmp,response) = try await Self.network.download(for:request("files/"+id+"/content"))
+        try check(response)
+        let attributes = try FileManager.default.attributesOfItem(atPath:tmp.path)
+        guard let size = attributes[.size] as? NSNumber, size.int64Value == file.bytes else { throw Message("下载未完成") }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+        let output = dir.appendingPathComponent(file.name)
+        try FileManager.default.moveItem(at:tmp,to:output)
+        return output
+    }
+}

@@ -12,7 +12,8 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
     setError('')
     const data=new FormData(event.currentTarget)
     try {
-      await api('pair',{kind:'web',name:data.get('name'),code:String(data.get('code')).trim()})
+      await api('pair',{kind:'web',name:data.get('name'),code:String(data.get('code')).trim(),
+        ...(window.littlecase?{origin:data.get('origin')}:{})})
       reload()
     } catch (e) { setError((e as Error).message) }
     finally { setBusy(false) }
@@ -21,7 +22,8 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
     <form className="lc-dialog lc-config" onSubmit={pair}>
       <Brand/>
       <h2>连接收件箱</h2>
-      <p className="lc-small">{location.host}</p>
+      {window.littlecase?<label>HTTPS 服务地址<input name="origin" type="text" inputMode="url" required/></label>:
+        <p className="lc-small">{location.host}</p>}
       {reason && <div role="status">{reason}</div>}
       <label>设备名称<input name="name" type="text" placeholder="例如，办公室电脑" maxLength={60} required/></label>
       <label>一次性配对码<input name="code" type="password" autoComplete="one-time-code" maxLength={64} required/></label>
@@ -36,6 +38,21 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
 export function DeviceList({session,notice}:{session:Session;notice:Notice}) {
   const [invitation,show]=useState<{code:string;until:number}>()
   const [confirm,select]=useState('')
+  const [reminders,setReminders]=useState<boolean>()
+  const [origin,setOrigin]=useState('')
+  useEffect(()=>{
+    window.littlecase?.instance().then(setOrigin)
+    window.littlecase?.reminders().then(setReminders)
+  },[])
+  // Reflect the toggle immediately, then roll back if the local setting could not be saved.
+  async function toggleReminders(enabled:boolean) {
+    if(!window.littlecase)return
+    setBusy(true)
+    setReminders(enabled)
+    try {setReminders(await window.littlecase.reminders(enabled))}
+    catch {setReminders(!enabled);setError('无法保存提醒设置')}
+    finally {setBusy(false)}
+  }
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -57,6 +74,11 @@ export function DeviceList({session,notice}:{session:Session;notice:Notice}) {
     finally {setBusy(false)}
   }
   return <>
+    {window.littlecase && <>
+      <p>{origin}</p>
+      <label className="device-row"><input type="checkbox" checked={reminders??false} disabled={busy || reminders===undefined} onChange={e=>
+        toggleReminders(e.target.checked)}/> 提醒所有新条目</label>
+    </>}
     {session.devices.map(device=><div className="lc-line device-row" key={device.id}>
       <div>{device.name}{session.id===device.id && <div className="lc-small">当前设备</div>}</div>
       {confirm===device.id ? <div className="lc-line">

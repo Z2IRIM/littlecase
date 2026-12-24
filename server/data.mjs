@@ -53,7 +53,13 @@ export function openStore(path, initial) {
       db.exec(schema)
       db.prepare('INSERT INTO policies(hours, mb) VALUES (?,?)').run(initial.hours, initial.mb)
     })
-    if (db.prepare('PRAGMA user_version').get().user_version !== 1) throw new Error('数据库版本不兼容')
+    if (db.prepare('PRAGMA user_version').get().user_version === 1) atomic(db,()=>db.exec(`
+      CREATE TABLE IF NOT EXISTS notifications(
+        device TEXT PRIMARY KEY REFERENCES devices(id), token TEXT UNIQUE NOT NULL, since INTEGER NOT NULL
+      ) STRICT;
+      PRAGMA user_version=2;
+    `))
+    if (db.prepare('PRAGMA user_version').get().user_version !== 2) throw new Error('数据库版本不兼容')
     return { db, ...paths }
   } catch (error) {
     db.close()

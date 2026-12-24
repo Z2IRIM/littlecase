@@ -1,0 +1,27 @@
+# 桌面应用
+
+先按[服务手册](../service/operations.md)准备可访问的 HTTPS 站点。网页与两个桌面平台共享[收件箱界面](../../web/src/main.tsx)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。当前提供开发用压缩包，Windows 尚无发布签名，macOS 仅在安装时本机临时签名。正式对外分发前还需完成签名、系统通知和升级验证。
+
+## 安装与使用
+
+先核对下载来源、版本和 SHA-256，再解压到新目录。系统拒绝运行时使用受信任的开发环境或经过正式签名的发行包，不关闭平台安全检查。
+
+| 平台 | 安装与启动 |
+| --- | --- |
+| Windows x64 | 在解压后的目录运行 `./Install-LittleCase.ps1`，安装到当前用户的 Programs 目录，生成开始菜单快捷方式。独立验证可用 `-Isolated` 安装到解压目录下的 TestInstall，仍需为测试单独指定凭据目录与应用数据目录 |
+| Apple 芯片 Mac | 下载 darwin-arm64 版，使用系统归档实用工具解压，保留框架符号链接。安装机需要 Xcode 命令行工具。在终端执行 `bash Install-LittleCase.command`，安装器编译钥匙串助手，签名并验证后放入当前用户的 Applications 目录 |
+| Intel Mac | 选择 darwin-x64 版，安装步骤相同。此架构仅做归档校验，未在 Intel 实机运行 |
+
+首次使用时输入 HTTPS 站点根地址、本机名称和配对码。同一系统用户可与[插件](../service/agents.md)共享设备连接。Windows 使用 DPAPI，macOS 使用系统钥匙串。浏览器单独使用 HttpOnly Cookie。升级或 macOS 钥匙串访问控制变化时可能出现系统提示。
+
+- 拖入文件、粘贴截图或选择文件发送。选择下载位置后，完整接收原件才写入目标文件。取消不改动已有文件。
+- 文字编辑后手动发送，收到的文字只有按下复制按钮才会写入剪贴板。
+- 顶部设备管理中可开启所有新条目提醒。应用窗口运行并连接时根据事件流提醒，通知中只显示有新内容。点击按条目标识重新读取。应用退出、系统拦截或长时间离线时请重新打开收件箱核对。
+- 升级前退出应用并保留旧版本。Windows 按版本分目录安装。Mac 将旧应用移到用户选定的备份目录，再安装新包。出现问题可换回原应用。卸载本机程序与撤销连接独立，设备丢失时在其他设备或服务管理端撤销。
+
+## 构建和边界
+
+1. 按[服务手册](../service/operations.md)构建 Web。单独运行 `npm ci --prefix desktop --ignore-scripts` 安装桌面锁文件中的依赖。
+2. 从 [Electron 发布页](https://github.com/electron/electron/releases)获取与 [desktop/package.json](../../desktop/package.json) 相同版本、平台及架构的原始 ZIP，保留文件名，放在单独缓存目录。使用 Python 3.11 或以上执行 `python desktop/package.py <平台> <缓存目录>`，平台为 win32-x64、darwin-arm64 或 darwin-x64。
+3. [打包脚本](../../desktop/package.py)检查 Electron 自带清单的 SHA-256，组装本地页面、原生入口、许可证、凭据助手和安装脚本，检查压缩包可读性。输出在 release 目录，禁止覆盖同名产物。
+4. [主进程](../../desktop/main.mjs)验证窗口、主框架和页面来源。[预加载接口](../../desktop/preload.cjs)只开放具体动作。[本地协议](../../desktop/transport.mjs)限定静态资源、接口和转发请求头，使用系统及 Node 信任根，拒绝重定向。凭据仅由本机受信任代码使用。设计参考 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)。

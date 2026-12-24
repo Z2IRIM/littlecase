@@ -26,6 +26,19 @@ npm run build
 4. 使用两个浏览器配置文件核对双向收发和撤销。浏览器使用各自的安全 Cookie，清除站点数据会丢失本浏览器的连接。活跃连接后台续期，当前工程参数为 90 天有效、剩余不足 30 天续期。已经过期或被撤销的设备须重新配对。
 5. 全部设备丢失时，从服务管理端执行 `npm run admin -- reset-connections --revoke-all` 撤销全部连接及未用配对码，再运行 `pair`。仅在确需重置所有设备时执行。
 
+## 可选的 iPhone 推送
+
+不开启时无需 Apple 开发者配置。服务不会连接 APNs，手机仍能主动刷新。开启时在服务运行环境中配置以下五项，重启服务，并从已签名的 iPhone 应用中主动开启提醒。
+
+| 变量 | 值 |
+| --- | --- |
+| `LC_APNS_KEY` | APNs 私钥文件的绝对路径，仅限服务账户读取 |
+| `LC_APNS_KEY_ID` 与 `LC_APNS_TEAM` | 密钥标识及团队标识 |
+| `LC_APNS_TOPIC` | 主应用的 Bundle ID |
+| `LC_APNS_ENV` | development 或 production，与签名后的权限一致 |
+
+[推送服务](../../server/push.mjs)使用 HTTP/2 和 Apple 指定的提供方令牌。注册时从当前序号开始订阅新增条目，仅发送通用提醒与不携带授权的条目标识。未设置持久重试队列，服务中断或手机离线时不能保证送达。接口依据见 [Apple 推送请求](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)。设备侧流程见 [iPhone 指南](../frontend/ios.md)。
+
 ## 文件和恢复
 
 - 文件开始上传时锁定规则，落盘成功后计时。新请求在到期时立即失效，已有下载可继续。在线每 15 秒尝试清理，重启先复核。服务停止时运行 `npm run admin -- cleanup` 复核并查看各状态数量。`cleanup-failed` 表示磁盘清理仍待处理，应检查权限、占用与空间。记录保留，原件无法读取。
@@ -36,7 +49,8 @@ npm run build
 ## 实现边界
 
 - [HTTPS 入口](../../server/http.mjs)校验主机、来源、设备和工具通道。[设备连接](../../server/devices.mjs)管理一次性配对、撤销与续期。[事件流](../../server/events.mjs)只传状态变更，客户端回查真实内容。
-- [数据库](../../server/data.mjs)使用 SQLite 外键和事务，版本 1 对应初始建库。数据库版本不匹配时拒绝启动。[时间流](../../server/inbox.mjs)先过滤再分页，操作标识用来核对重试。[文件](../../server/files.mjs)以内部标识定位，先记录临时对象，写完再发布。[离线快照](../../server/maintenance.mjs)在新目录中重建副本。
+- [数据库](../../server/data.mjs)使用 SQLite 外键和事务。首次打开版本 1 的实例时自动在事务中增加空的通知表并升级到版本 2。未知版本拒绝启动。升级前使用旧程序停服备份，回退须连同旧版数据恢复。版本 2 的离线快照排除设备推送令牌。
+- [时间流](../../server/inbox.mjs)先过滤再分页，操作标识用来核对重试。[文件](../../server/files.mjs)以内部标识定位，先记录临时对象，写完再发布。[离线快照](../../server/maintenance.mjs)在新目录中重建副本。
 - [React 收件箱](../../web/src/main.tsx)保留连接、选中状态和草稿。列表查询、投递和详情分别在 Timeline、Transfers、Compose 和 Detail 内处理。配对和撤销由 Connection 处理。当前业务视图未抽取新的通用组件。
 
 设备添加和撤销路径参考 [Signal 的已关联设备管理](https://support.signal.org/hc/en-us/articles/360007320551-Linked-Devices)，LittleCase 支持服务器管理端恢复。文件预览与下载边界参照 [OWASP 上传安全指南](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)。

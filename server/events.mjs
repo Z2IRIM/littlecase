@@ -26,11 +26,13 @@ export function connections(db) {
       const cursor = streams.get(res)
       if (!cursor || res.writableNeedDrain) continue
       if (cursor.seq !== latest) {
-        const changes = db.prepare('SELECT seq,item,action FROM changes WHERE seq>? ORDER BY seq LIMIT 101').all(cursor.seq)
-        const reset = cursor.seq > latest || changes.length>100 || changes[0]?.seq!==cursor.seq+1
-        const data = {revision:latest,changes:reset?[]:changes,reset}
-        res.write('id: '+latest+'\ndata: '+JSON.stringify(data)+'\n\n')
-        cursor.seq = latest
+        // Advance only to the last change sent. A burst must not discard new-item alerts.
+        const changes = db.prepare('SELECT seq,item,action FROM changes WHERE seq>? ORDER BY seq LIMIT 100').all(cursor.seq)
+        const reset = cursor.seq > latest || changes[0]?.seq!==cursor.seq+1
+        const through = reset ? latest : changes.at(-1).seq
+        const data = {revision:through,changes:reset?[]:changes,reset}
+        res.write('id: '+through+'\ndata: '+JSON.stringify(data)+'\n\n')
+        cursor.seq = through
       } else if (Date.now()-cursor.beat>=15000) {
         res.write(': online\n\n')
         cursor.beat=Date.now()

@@ -83,6 +83,7 @@ export function revoke(db, id) {
     const result = db.prepare('UPDATE devices SET revoked=? WHERE id=? AND revoked IS NULL').run(Date.now(),id)
     requireThat(result.changes,'该设备已断开',404)
     db.prepare('DELETE FROM invitations WHERE issuer=?').run(id)
+    db.prepare('DELETE FROM notifications WHERE device=?').run(id)
     db.prepare('DELETE FROM credentials WHERE device=?').run(id)
     changed(db,'devices')
   })
@@ -91,7 +92,7 @@ export function revoke(db, id) {
 // Once restored, a backup cannot bring old sessions or outstanding invites back to life.
 export function clearConnections(db) {
   atomic(db, () => {
-    db.exec('DELETE FROM credentials; DELETE FROM invitations')
+    db.exec('DELETE FROM credentials; DELETE FROM invitations; DELETE FROM notifications')
     db.prepare('UPDATE devices SET revoked=? WHERE revoked IS NULL').run(Date.now())
     changed(db,'devices')
   })

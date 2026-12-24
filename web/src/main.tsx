@@ -57,7 +57,13 @@ function App() {
     if(!session)return
     const feed=new EventSource('/api/events?after='+session.revision)
     feed.onopen=()=>{connect(true);refresh()}
-    feed.onmessage=()=>refresh()
+    feed.onmessage=event=>{
+      if(window.littlecase){
+        const data=JSON.parse(event.data)
+        for(const change of data.changes)if(change.action==='create')window.littlecase.notify(change.item)
+      }
+      refresh()
+    }
     feed.onerror=()=>{connect(false);refresh()}
     const timer=setInterval(refresh,60000)
     function wake(){if(!document.hidden)refresh()}

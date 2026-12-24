@@ -9,6 +9,7 @@ import { session,detail,prior,sendText,list,updatePolicy } from './inbox.mjs'
 import { connections } from './events.mjs'
 import { exclusive } from './maintenance.mjs'
 import * as interaction from './agents.mjs'
+import { configurePush,dispatcher } from './push.mjs'
 
 const headers = {
   'Cache-Control':'private, no-store',
@@ -45,7 +46,7 @@ function throttle() {
 }
 
 // Enforce channel and owner boundaries before dispatching any private operation.
-function routes(store,origin,live,agents) {
+function routes(store,origin,live,agents,push) {
   const {db} = store
   const checkPair = throttle()
   return async (req,res) => {
@@ -92,6 +93,10 @@ function routes(store,origin,live,agents) {
     if (['POST','PUT','DELETE'].includes(method)) {
       const body = method==='DELETE' ? null : await readJson(req)
       authenticate(db,req,res)
+      if (verb==='PUT /notifications') {
+        requireThat(req.headers.authorization,'请在设备端设置提醒',403)
+        return configurePush(db,actor,body,Boolean(push))
+      }
       if (verb==='POST /query') return list(db,body)
       if (verb==='POST /texts') return sendText(db,actor,body)
       if (verb==='PUT /file-policy') return updatePolicy(db,body)
@@ -131,7 +136,8 @@ export function application(config,agents=interaction) {
   const store = openStore(config.data)
   const lock = exclusive(store.root)
   const live = connections(store.db)
-  const route = routes(store,origin,live,agents)
+  const notifications=dispatcher(store.db,config.push)
+  const route = routes(store,origin,live,agents,config.push)
   const server = createServer({key:config.key,cert:config.cert,minVersion:'TLSv1.2',requestTimeout:0},async(req,res)=>{
     for (const [name,value] of Object.entries(headers)) res.setHeader(name,value)
     req.setTimeout(120000,()=>req.destroy())
@@ -149,11 +155,12 @@ export function application(config,agents=interaction) {
     }
   })
   cleanup(store,true)
-  const poll = setInterval(()=>live.sync(),500)
+  const poll = setInterval(()=>{live.sync();notifications.poll()},500)
   const sweep = setInterval(()=>cleanup(store),15000)
   server.once('close',()=>{
     clearInterval(poll)
     clearInterval(sweep)
+    notifications.close()
     store.db.close()
     lock.close()
   })

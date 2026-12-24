@@ -73,6 +73,10 @@ export function shortTime(ms:number) {
 
 // Copy only on an explicit click and wait for the operating system to acknowledge it.
 export async function copyText(text:string,notice:Notice) {
-  try { await navigator.clipboard.writeText(text); notice('已复制') }
+  try {
+    if (window.littlecase) await window.littlecase.copy(text)
+    else await navigator.clipboard.writeText(text)
+    notice('已复制')
+  }
   catch { notice('无法访问剪贴板，请选择原文手动复制') }
 }

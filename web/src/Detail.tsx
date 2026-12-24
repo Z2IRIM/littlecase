@@ -31,6 +31,12 @@ export function FileView({file}:{file:Stored}) {
     warn('')
     saving(true)
     try {
+      if(window.littlecase) {
+        const state=await window.littlecase.save(file.id,file.name)
+        if(state==='saved') warn('已保存')
+        else if(state!=='cancelled') warn('未完成保存，请检查文件状态和本机空间')
+        return
+      }
       const response=await fetch(path+'/content',{redirect:'error'})
       if(response.status===401)disconnected()
       if(!response.ok)throw new Error('原件不可用，请检查到期时间和连接状态')
@@ -56,10 +62,10 @@ export function FileView({file}:{file:Stored}) {
           file.mime.startsWith('video/')?<video src={src} controls preload="metadata"/>:
           file.mime==='text/plain'?<>
             <PlainFile url={src}/>{file.bytes>131072 && <small>仅预览前 128 KiB</small>}</>:
-          file.mime==='application/pdf'?<a className="lc-outline" href={src} target="_blank" rel="noreferrer">打开 PDF</a>:
+          file.mime==='application/pdf' && !window.littlecase?<a className="lc-outline" href={src} target="_blank" rel="noreferrer">打开 PDF</a>:
           <div className="lc-note">此格式请下载后查看</div>}
-        {error && <div role="alert" className="lc-error">{error}</div>}
-        <div className="lc-actions">{file.bytes<=8_000_000 ?
+        {error && <div role="status" className={error==='已保存'?'lc-small':'lc-error'}>{error}</div>}
+        <div className="lc-actions">{window.littlecase || file.bytes<=8_000_000 ?
           <button disabled={busy} className="lc-blue" onClick={download}>{busy?'下载中…':'下载原件'}</button> :
           <a className="lc-blue" href={path+'/content'} download={file.name}>下载原件</a>}</div>
       </>}
