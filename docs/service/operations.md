@@ -54,5 +54,6 @@ npm run build
 - [数据库](../../server/data.mjs)使用 SQLite 外键和事务。首次打开版本 1 的实例时自动在事务中增加空的通知表并升级到版本 2。未知版本拒绝启动。升级前使用旧程序停服备份，回退须连同旧版数据恢复。版本 2 的离线快照排除设备推送令牌。
 - [时间流](../../server/inbox.mjs)先过滤再分页，操作标识用来核对重试。[文件](../../server/files.mjs)以内部标识定位，先记录临时对象，写完再发布。[离线快照](../../server/maintenance.mjs)在新目录中重建副本。
 - [React 收件箱](../../web/src/main.tsx)保留连接、选中状态和草稿。列表查询、投递和详情分别在 Timeline、Transfers、Compose 和 Detail 内处理。配对和撤销由 Connection 处理。当前业务视图未抽取新的通用组件。
+- Web 与桌面共用同一重连逻辑。每个已连接视图同时只保留一条事件流。遇到停服等错误，主动关闭旧订阅，按 3、6、12、24、30 秒间隔恢复，之后最多间隔 30 秒。手动重连和恢复前台可立即重试。按最后收到的事件序号补变更，普通会话查询不会抢先推进序号。日志只保留最近 1000 个变更，超出时重新查询当前内容，无法保证补发所有历史通知。服务端撤销后终止重试。参见 [HTML 事件流连接规则](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
 
 设备添加和撤销路径参考 [Signal 的已关联设备管理](https://support.signal.org/hc/en-us/articles/360007320551-Linked-Devices)，LittleCase 支持服务器管理端恢复。文件预览与下载边界参照 [OWASP 上传安全指南](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)。

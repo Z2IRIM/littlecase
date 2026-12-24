@@ -17,6 +17,8 @@ function App() {
   const [reason,explain]=useState('')
   const [busy,loading]=useState(true)
   const [online,connect]=useState(false)
+  const [live,setLive]=useState(true)
+  const resume=useRef<(()=>void)|null>(null)
   const [refreshNo,bump]=useState(0)
   const serial=useRef(0)
   const refresh=useCallback(async()=>{
@@ -34,7 +36,13 @@ function App() {
       connect(false)
     } finally {loading(false)}
   },[])
+  // Manual and OS reconnects should not have to wait out the current retry delay.
+  const reconnect=useCallback(()=>{
+    resume.current?.()
+    void refresh()
+  },[refresh])
   useEffect(()=>{
+    // Invalidate delayed refreshes when the server rejects the device.
     function expired(){
       serial.current++
       set(undefined)
@@ -46,41 +54,74 @@ function App() {
   },[session?.id])
   useEffect(()=>{
     refresh()
-    window.addEventListener('online',refresh)
-    window.addEventListener('pageshow',refresh)
+    window.addEventListener('online',reconnect)
+    window.addEventListener('pageshow',reconnect)
     return ()=>{
-      window.removeEventListener('online',refresh)
-      window.removeEventListener('pageshow',refresh)
+      window.removeEventListener('online',reconnect)
+      window.removeEventListener('pageshow',reconnect)
     }
-  },[refresh])
+  },[refresh,reconnect])
   useEffect(()=>{
     if(!session)return
-    const feed=new EventSource('/api/events?after='+session.revision)
-    feed.onopen=()=>{connect(true);refresh()}
-    feed.onmessage=event=>{
-      if(window.littlecase){
-        const data=JSON.parse(event.data)
-        for(const change of data.changes)if(change.action==='create')window.littlecase.notify(change.item)
+    let cursor=session.revision
+    let source:EventSource|undefined
+    let retry:number|undefined
+    let delay=3000
+
+    // Keep one live subscription per device. A 503 can close EventSource permanently.
+    function subscribe(){
+      if(source)return
+      window.clearTimeout(retry)
+      const feed=new EventSource('/api/events?after='+cursor)
+      source=feed
+      feed.onopen=()=>{
+        if(source!==feed)return
+        delay=3000
+        setLive(true)
+        void refresh()
       }
-      refresh()
+      feed.onmessage=event=>{
+        if(source!==feed)return
+        const data=JSON.parse(event.data)
+        // A parallel session refresh can see newer data before the alerts are delivered.
+        cursor=data.revision
+        if(window.littlecase){
+          for(const change of data.changes)if(change.action==='create')window.littlecase.notify(change.item)
+        }
+        void refresh()
+      }
+      feed.onerror=()=>{
+        if(source!==feed)return
+        feed.close()
+        source=undefined
+        setLive(false)
+        retry=window.setTimeout(subscribe,delay)
+        delay=Math.min(delay*2,30000)
+        void refresh()
+      }
     }
-    feed.onerror=()=>{connect(false);refresh()}
+    resume.current=subscribe
+    subscribe()
     const timer=setInterval(refresh,60000)
-    function wake(){if(!document.hidden)refresh()}
+    // A suspended tab may have missed both an online event and a scheduled reconnect.
+    function wake(){if(!document.hidden)reconnect()}
     document.addEventListener('visibilitychange',wake)
     return ()=>{
-      feed.close()
+      resume.current=null
+      window.clearTimeout(retry)
+      source?.close()
+      source=undefined
       clearInterval(timer)
       document.removeEventListener('visibilitychange',wake)
     }
-  },[session?.id,refresh])
+  },[session?.id,refresh,reconnect])
   if(!session && busy) return <main className="connect-page"><Brand/></main>
   if(!session && reason && !reason.includes('已断开')) return <main className="connect-page">
     <section className="lc-dialog lc-config"><Brand/><p role="alert">{reason}</p>
       <button className="lc-blue" onClick={refresh}>重新连接</button></section>
   </main>
   if(!session) return <Pairing reload={refresh} reason={reason}/>
-  return <Inbox key={session.id} session={session} online={online} refresh={refresh} revision={refreshNo}/>
+  return <Inbox key={session.id} session={session} online={online && live} refresh={reconnect} revision={refreshNo}/>
 }
 
 // Preserve composition drafts, selected detail and searches on background refresh.
