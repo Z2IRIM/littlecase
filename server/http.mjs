@@ -10,6 +10,7 @@ import { connections } from './events.mjs'
 import { exclusive } from './maintenance.mjs'
 import * as interaction from './agents.mjs'
 import { configurePush,dispatcher } from './push.mjs'
+import { iosUpdate } from './updates.mjs'
 
 const headers = {
   'Cache-Control':'private, no-store',
@@ -89,6 +90,7 @@ function routes(store,origin,live,agents,push,web) {
     if (method==='DELETE' && path.startsWith('/api/invitations/')) return cancelInvitation(db,actor,path.slice('/api/invitations/'.length))
     if (verb==='POST /files') return upload(store,actor,req)
     if (method==='GET') {
+      if (path.startsWith('/api/updates/ios/')) return iosUpdate(req,res,path)
       const match = /^\/api\/files\/([^/]+)\/(preview|content)$/.exec(path)
       if (match) return download(store,req,res,match[1],match[2]==='preview')
       if (path.startsWith('/api/items/')) return detail(db,path.slice(11))

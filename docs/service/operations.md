@@ -10,11 +10,11 @@
 4. 80 和 443 空闲时，[部署程序](../../control/provision.py)使用固定摘要的 Node 和 Caddy 镜像配置自动 HTTPS。已有网站占用端口时保留原站点，可选择自行接入反向代理。将域名转发到本机 `https://127.0.0.1:18443`，信任 `/opt/littlecase/tls/upstream.crt`，保留 Host、事件流和上传大小，代理应在本机 443 也能通过该域名完成 TLS 校验。应用上游仅绑定回环。
 5. 等待证书或中断时选择「继续上次部署」。重新探测同一实例，沿用远端保存的安装进度与原数据库。成功后电脑自动配对，可直接生成二维码添加手机。更换电脑用「找回服务管理权限」，找不到实例时直接返回。连接未完成时先检查服务与授权，再决定是否重新操作。
 
-日常维护见[私有管理页](./console.md)。升级条件与回退见[统一部署入口交付记录](../planning/unified-release.md)和 [0.5.0 升级记录](../planning/ios-room-release.md)。部署参考 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)、[反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)和 [Ubuntu Compose v2](https://packages.ubuntu.com/noble/docker-compose-v2)。
+日常维护见[私有管理页](./console.md)。升级条件与回退见[统一部署入口交付记录](../planning/unified-release.md)、[0.5.0 升级记录](../planning/ios-room-release.md)和 [0.6.0 更新源交付记录](../planning/ios-update-06.md)。部署参考 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)、[反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)和 [Ubuntu Compose v2](https://packages.ubuntu.com/noble/docker-compose-v2)。
 
 ## 单独运行 API
 
-0.5.0 默认只提供 API。手动运行 API 仅需要 `server/` 和 Node 内置模块，启用桌面管理还需要上述受管布局。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
+0.6.0 默认只提供 API。手动运行 API 仅需要 `server/` 和 Node 内置模块，启用桌面管理还需要上述受管布局。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
 
 0.5.0 的所有者列表和详情增加 `deviceId`，取自写入时的已鉴权设备。同名设备可据此区分。工具通道仍不能获取列表或详情。旧客户端可忽略该字段。Windows 0.3.1 发行包内置的是 0.4.0，连接新版时可继续收发，不能用旧包下发新版。
 
@@ -47,6 +47,21 @@ npm run build
 3. 在使用相同环境的另一交互终端运行 `npm run admin -- pair`，在客户端输入 HTTPS 服务根地址、设备名称和一次性配对码。配对码五分钟内有效，终端不应录屏或重定向。后续从已连接设备顶栏的连接状态进入设备管理，添加另一台设备或撤销已丢失的设备。
 4. 使用两台设备分别配对，核对双向收发和撤销。活跃连接后台续期，当前工程参数为 90 天有效、剩余不足 30 天续期。已经过期或被撤销的设备须重新配对。
 5. 全部设备丢失时，从服务管理端执行 `npm run admin -- reset-connections --revoke-all` 撤销全部连接及未用配对码，再运行 `pair`。仅在确需重置所有设备时执行。
+
+## 发布 iPhone 更新
+
+服务端 0.6.0 起支持私有稳定版源。发布权限由主机文件系统控制。API 不提供上传更新、写入清单或更改下载来源的入口。仅在信任已配对实例及其管理员时才安装。
+
+- Mac 构建和签名要求见 [iPhone 构建](../frontend/ios.md#用-sidekite-签名真机包)。从构建输出单独取得 SHA-256。把已验证的待签 IPA、UTF-8 更新说明以及[发布脚本](../../scripts/publish-ios.py)通过原有 SSH 管理通道传入主机私有工作目录。无需上传证书、私钥或配对文件。
+- 在宿主机上确认当前容器的只读 `/app` 对应的发布目录。下例适用于受管布局，在有写权限的管理员终端执行。将环境变量设为已核对的主机发布目录、IPA 文件、来自构建机的摘要和说明文件。单机自建环境若发布及运行使用同一用户，可省略组参数。
+
+```sh
+python3 -I -B publish-ios.py "$SERVICE_ROOT" "$IPA_FILE" "$BUILD_SHA256" "$RELEASE_NOTES" --group littlecase
+```
+
+- 在同一实例上串行发布。脚本检查三个 iPhoneOS 目标、标识、版本、构建号、最低系统版本及包摘要。在服务目录创建与 `server/` 同级的 `ios-updates/`，先写入以 SHA-256 命名的原件，再原子替换 `stable.json`。同版同构建不允许替换内容。仅发布 IPA 无需重启。切换服务程序目录时，在新目录重新发布经核对的 IPA，保留旧目录以便回退。收件箱备份和过期清理均不包含此目录。
+- [读取接口](../../server/updates.mjs)沿用设备授权。已配对所有者通过 `GET /api/updates/ios/stable` 读取版本、构建号、最低 iOS、原始包标识、字节数、SHA-256 及说明。下载使用 `GET /api/updates/ios/<sha256>.ipa`，只能访问当前清单对应的包。工具凭据、网页会话和匿名请求均无权下载。无发布或请求旧摘要返回 404。说明限 8192 个 UTF-8 字节，清单限 32 KiB，IPA 限 256 MiB。
+- 发布后用已配对客户端核对清单和整包摘要，并验证匿名请求返回 401。客户端核对的摘要来自同一 HTTPS 实例。若管理员权限或实例已被入侵，应暂停安装，独立核对构建来源与设备授权。
 
 ## 可选的 iPhone 推送
 

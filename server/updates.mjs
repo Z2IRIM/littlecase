@@ -1,0 +1,66 @@
+import { constants } from 'node:fs'
+import { lstat, open, realpath } from 'node:fs/promises'
+import { join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { fileURLToPath } from 'node:url'
+import { Fault, requireThat } from './input.mjs'
+
+// The operator places releases beside server/ in the read-only application mount.
+const directory = fileURLToPath(new URL('../ios-updates', import.meta.url))
+const version = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/
+const osVersion = /^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){1,2}$/
+const invalid = '更新包配置无效'
+
+// Do not follow links, devices or FIFOs even if a release was staged incorrectly.
+async function releaseFile(name) {
+  const path = join(directory,name)
+  requireThat((await lstat(path)).isFile(),invalid,503)
+  return open(path,constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
+}
+
+// Project the metadata onto a fixed wire format. Neither paths nor download URLs are configurable.
+async function manifest() {
+  requireThat(await realpath(directory)===directory,invalid,503)
+  const file = await releaseFile('stable.json')
+  try {
+    const info = await file.stat()
+    requireThat(info.isFile() && info.size<=32768,invalid,503)
+    const data = JSON.parse(await file.readFile('utf8'))
+    requireThat(data?.bundleID==='org.littlecase.mobile',invalid,503)
+    const {bundleID,version:release,build,minimumOS,sha256,bytes,notes} = data
+    requireThat(typeof release==='string' && version.test(release) &&
+      Number.isInteger(build) && build>0 && build<=999999999 &&
+      typeof minimumOS==='string' && osVersion.test(minimumOS) &&
+      Number.isInteger(bytes) && bytes>0 && bytes<=268435456 &&
+      typeof sha256==='string' && /^[a-f0-9]{64}$/.test(sha256) &&
+      typeof notes==='string' && notes.isWellFormed() && !notes.includes('\0') &&
+      Buffer.byteLength(notes)<=8192,invalid,503)
+    return {bundleID,version:release,build,minimumOS,sha256,bytes,notes}
+  } finally { await file.close() }
+}
+
+// Only the current hash is retrievable. An intervening publication forces a fresh check.
+export async function iosUpdate(req,res,path) {
+  requireThat(req.headers.authorization,'需要已配对的设备',403)
+  const missing = '未发布该版本'
+  try {
+    const info = await manifest()
+    const stable = path==='/api/updates/ios/stable'
+    const name = info.sha256+'.ipa'
+    requireThat(stable || path==='/api/updates/ios/'+name,missing,404)
+    const file = await releaseFile(name)
+    try {
+      const stat = await file.stat()
+      requireThat(stat.isFile() && stat.size===info.bytes,invalid,503)
+      if (stable) return info
+      res.setHeader('Content-Disposition','attachment; filename="LittleCase-'+info.version+'-iPhone-resign.ipa"')
+      res.setHeader('Content-Type','application/octet-stream')
+      res.setHeader('Content-Length',info.bytes)
+      await pipeline(file.createReadStream({autoClose:false}),res)
+    } finally { await file.close() }
+  } catch (error) {
+    if (error.code==='ENOENT') throw new Fault(404,missing)
+    if (error instanceof SyntaxError) throw new Fault(503,invalid)
+    throw error
+  }
+}

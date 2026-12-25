@@ -17,3 +17,4 @@ xcuserdata/
 *.xcuserstate
 out/
 release/
+/ios-updates/

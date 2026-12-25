@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {ensure,failure,launch,SetupFailure} from './ssh.mjs'
 
-const files=['admin','agents','data','devices','events','files','http','inbox','input','main','maintenance','push']
+const files=['admin','agents','data','devices','events','files','http','inbox','input','main','maintenance','push','updates']
   .map(name=>'server/'+name+'.mjs').concat('control/entry.py','control/host.py','control/worker.mjs','control/vault.mjs','LICENSE')
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const manifest=JSON.parse(read('package.json'))

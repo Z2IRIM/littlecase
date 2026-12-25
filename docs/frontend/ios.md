@@ -36,12 +36,22 @@ xcrun simctl launch booted org.littlecase.mobile
 
 在 Mac 仓库根目录执行 `python3 scripts/package-ios.py`，构建成功后在 `release` 得到与工程版本一致的 `LittleCase-<版本>-iPhone-resign.ipa`。[打包脚本](../../scripts/package-ios.py)构建 iPhoneOS arm64 Release，先处理扩展再处理主应用，并在解包后复核三个目标。包中只有用于传递权限声明的本地临时签名，不含开发者证书私钥和设备描述文件。安装前必须重新签名。该命令不会登记设备、创建证书或上传应用。
 
-1. 将 IPA 导入 [SideKite](https://sidekite.zhosix.com/faq/)。选择能为目标 iPhone 签名并支持推送的开发者团队。保留分享扩展和小组件，三个目标均需有效签名和匹配的描述文件。建议保留原标识 `org.littlecase.mobile`、`org.littlecase.mobile.Share` 和 `org.littlecase.mobile.Widget`。如果主标识有变，扩展也必须使用相应的新前缀。
+1. 将 IPA 导入 [SideKite](https://github.com/zhosix/sidekite)。选择能为目标 iPhone 签名并支持推送的开发者团队。保留分享扩展和小组件，三个目标均需有效签名和匹配的描述文件。建议保留原标识 `org.littlecase.mobile`、`org.littlecase.mobile.Share` 和 `org.littlecase.mobile.Widget`。如果主标识有变，扩展也必须使用相应的新前缀。
 2. 重签工具需要将 `LCRESIGN00` 占位前缀替换为真实签名的 App ID 前缀。三个目标的 [Keychain Access Groups](https://developer.apple.com/documentation/xcode/configuring-keychain-sharing) 都要包含“App ID 前缀 + 点 + 最终主应用标识”。扩展若仅有各自的访问组，将无法复用主应用的配对。换团队或更改主标识后，原凭据可能无法继续访问。
 3. 主应用的 App ID 和描述文件必须授权 Push Notifications，重签结果需保留 [aps-environment](https://developer.apple.com/documentation/bundleresources/entitlements/aps-environment)。待签包声明 `production`。如果使用支持推送的开发描述文件，最终权限应按该文件匹配 `development`。不要选择移除推送或移除扩展。若签名材料不支持推送，即使安装成功也不能完成通知验收。
 4. 在[服务端](../service/operations.md)配置相同团队的推送密钥，`LC_APNS_TOPIC` 使用最终主应用标识，`LC_APNS_ENV` 使用签名后的环境。安装后先配对，再开启提醒，另用一台设备发消息检查锁屏通知和点按跳转。
 
 只有外部签名构建启用 `LITTLECASE_RESIGN`。编译时尚不知道最终签名的前缀，因此[连接存储](../../ios/Shared/Device.swift)通过不含凭据的临时钥匙串项读取默认组并立即清理，再按外层主应用标识限定实际读写。无法访问共享组时不会降级保存到明文。常规 Xcode 构建仍使用编译时配置的共享组。
+
+## 检查更新
+
+首次从 0.5.0 或更早版本升级时，需要先通过原签名工具或 [SideKite](https://github.com/zhosix/sidekite) 导入 0.6.0 待签 IPA 并覆盖安装。保留当前安装的团队、最终主标识和共享访问组，尤其注意旧签名工具自动添加的后缀。不要先卸载。详细要求见[真机签名](#用-sidekite-签名真机包)。
+
+1. 配对后点页面标题，选择「设置 → 关于 LittleCase」。面板显示当前版本、构建号、稳定版通道和本机最终应用标识。长按标识可选中复制。
+2. 自动检查默认开启。连接有效时进入前台最多每 24 小时请求一次版本清单。新版本通过设置入口提示，不中断编辑。关闭后可随时手动检查。「稍后提醒」推迟 24 小时，手动检查仍可立即使用。
+3. 查看版本、大小与更新说明。系统满足要求后可点「下载更新」，下载时可以取消。检查失败、还未发布和已是最新版分别显示。旧服务需升级到支持[私有更新源](../service/operations.md#发布-iphone-更新)的版本并发布 IPA。
+4. 出现「已校验，待签名」后，点「分享 IPA」，在系统菜单选择 SideKite。未出现时点「存储到文件」再从 SideKite 导入。退出面板会取消下载并释放临时包，已另存的副本保留。
+5. 在 SideKite 完成签名和安装，重新打开 LittleCase 核对版本、配对和扩展。更新和续签各自独立。免费个人团队的描述文件有效期见 [Apple 账户说明](https://developer.apple.com/help/account/basics/about-your-developer-account)。应用不收集 Apple 账号、证书或私钥，不代办续签。
 
 ## 使用
 
@@ -82,4 +92,4 @@ xcrun simctl launch booted org.littlecase.mobile
 - [分享扩展](../../ios/Share/ShareViewController.swift)处理系统提供的文本、网页和文件。[小组件](../../ios/Widget/RecentWidget.swift)使用最近条目生成时间线及按标识打开的链接。推送与跳转由[应用入口](../../ios/App/LittleCaseApp.swift)处理。
 - [APNs 服务](../../server/push.mjs)按新增条目发送通用提醒，不发送报告、任务、文件名、正文或配对凭据。推送令牌在设备关闭提醒或撤销时清除。通知失败不影响条目发布。配置见[服务手册](../service/operations.md)。
 
-开发验证与正式分发分开记录。模拟器构建不能证明真机签名、系统分享入口、锁屏推送、主屏幕刷新或商店分发可用，详见 [0.5.0 源码验证记录](../planning/ios-room-05.md)、[0.4.0 验证记录](../planning/ios-viewer-release.md)、[0.3.0 验证记录](../planning/ios-room-release.md)和[初版验证记录](../planning/verification.md)。
+开发验证与正式分发分开记录。模拟器构建不能证明真机签名、系统分享入口、锁屏推送、主屏幕刷新或商店分发可用，详见 [0.6.0 更新验证记录](../planning/ios-update-06.md)、[0.5.0 源码验证记录](../planning/ios-room-05.md)、[0.4.0 验证记录](../planning/ios-viewer-release.md)、[0.3.0 验证记录](../planning/ios-room-release.md)和[初版验证记录](../planning/verification.md)。

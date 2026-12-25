@@ -21,6 +21,9 @@ struct Home: View {
     @State private var page = RoomPage.room
     @State private var visited: Set<RoomPage> = [.room]
     @State private var devices = false
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("lc.automaticUpdates") private var automatic = true
+    @StateObject private var updates = AppUpdates()
 
     var body: some View {
         NavigationStack(path:$inbox.path) {
@@ -42,6 +45,11 @@ struct Home: View {
                 EntryDetail(id:id).toolbar(.visible,for:.navigationBar)
             }
         }
+        .environmentObject(updates)
+        .onChange(of:[phase == .active,inbox.session != nil,automatic],initial:true) { _,_ in
+            if phase == .active { updates.foreground(inbox,automatic:automatic) }
+        }
+        .onDisappear { updates.reset() }
         .preferredColorScheme(mode == "跟随系统" ? nil : (mode == "浅色" ? .light : .dark))
         .tint(RoomStyle.tint(accent))
         .roomFeedback(inbox.preview == nil ? inbox.roomNotice : "")
@@ -81,7 +89,7 @@ struct Home: View {
             Menu {
                 ForEach(RoomPage.allCases,id:\.self) { target in
                     Button { show(target) } label: {
-                        Label(target.rawValue,systemImage:target == page ? "checkmark" : target.symbol)
+                        Label(target == .settings && updates.badge ? "设置 · 有新版本" : target.rawValue,systemImage:target == page ? "checkmark" : target.symbol)
                     }
                 }
             } label: {

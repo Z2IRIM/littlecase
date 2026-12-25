@@ -176,15 +176,19 @@ struct OriginalExporter: UIViewControllerRepresentable {
     @EnvironmentObject private var inbox: Inbox
     @Environment(\.dismiss) private var dismiss
     let original: LocalOriginal
-    let file: Attachment
+    let file: Attachment?
+    var onSaved: (() -> Void)? = nil
 
     // Record only successful user-initiated copies, without retaining the destination URL.
     func makeCoordinator() -> ExportResult {
         let device = inbox.client?.device.device.id
         return ExportResult { saved in
-            if saved, let id = file.id, let device, device == inbox.client?.device.device.id {
-                inbox.exported.insert(id)
-                inbox.roomNotice = "已存储到“文件”"
+            if saved, let device, device == inbox.client?.device.device.id {
+                if let id = file?.id {
+                    inbox.exported.insert(id)
+                    inbox.roomNotice = "已存储到“文件”"
+                }
+                onSaved?()
             }
             dismiss()
         }

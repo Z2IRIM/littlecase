@@ -77,11 +77,12 @@ struct PairDevice: View {
 }
 
 struct SettingsView: View {
+    @EnvironmentObject private var updates: AppUpdates
     @EnvironmentObject private var inbox: Inbox
     @AppStorage("lc.appearance") private var mode = "跟随系统"
     @State private var panel: Panel?
     private enum Panel: String, Identifiable {
-        case avatar, appearance, paired, invite, rules, selected
+        case avatar, appearance, paired, invite, rules, selected, updates
         var id: String { rawValue }
     }
 
@@ -123,15 +124,19 @@ struct SettingsView: View {
                 group("剪贴板") {
                     row("Send to LittleCase","paperplane","",.selected)
                 }
+                group("应用") {
+                    row("关于 LittleCase","info.circle",updates.badge ? "有新版本" : AppVersion.installed?.version ?? "",.updates)
+                }
             }.padding(.horizontal,19).padding(.bottom,24)
         }
         .roomBackground()
-        .sheet(item:$panel) { active in
+        .sheet(item:$panel,onDismiss:{ updates.closePanel() }) { active in
             switch active {
             case .avatar: AvatarSheet()
             case .appearance: AppearanceSheet()
             case .invite, .paired: DeviceSettings(startInviting:active == .invite)
             case .rules: FileRules()
+            case .updates: UpdatePanel()
             case .selected:
                 VStack(alignment:.leading,spacing:16) {
                     Text("Send to LittleCase").font(.title2.bold())

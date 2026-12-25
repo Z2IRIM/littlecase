@@ -17,7 +17,14 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
     // Only the serial URLSession delegate queue accesses the staged result.
     private var staged: Result<URL,Error>?
 
-    init(progress: @escaping @Sendable (Int64) -> Void) { self.progress = progress }
+    private let maximumBytes: Int64?
+    private var oversized = false
+
+    // Only bounded downloads opt into an explicit on-disk byte ceiling.
+    init(maximumBytes: Int64? = nil, progress: @escaping @Sendable (Int64) -> Void) {
+        self.maximumBytes = maximumBytes
+        self.progress = progress
+    }
 
     // Serialize registration with cancellation, including a cancellation before resume.
     func run(_ request:URLRequest) async throws -> (URL,URLResponse) {
@@ -43,6 +50,11 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
     // Report bytes as they arrive, independently of the server's Content-Length header.
     func urlSession(_ session:URLSession,downloadTask:URLSessionDownloadTask,didWriteData bytesWritten:Int64,
                     totalBytesWritten:Int64,totalBytesExpectedToWrite:Int64) {
+        if let maximumBytes, totalBytesWritten > maximumBytes || totalBytesExpectedToWrite > maximumBytes {
+            oversized = true
+            downloadTask.cancel()
+            return
+        }
         progress(totalBytesWritten)
     }
 
@@ -58,9 +70,10 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
     // Only the terminal callback completes the continuation, even after a late cancellation.
     func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?) {
         defer { completion = nil; startLock.withLock { self.task = nil } }
-        guard error == nil, let response = task.response, let staged else {
+        guard !oversized, error == nil, let response = task.response, let staged else {
             if case .success(let url) = staged { try? FileManager.default.removeItem(at:url) }
-            completion?.resume(throwing:error ?? URLError(.badServerResponse))
+            if oversized { completion?.resume(throwing:Message("下载内容超过声明大小，请重新检查更新")) }
+            else { completion?.resume(throwing:error ?? URLError(.badServerResponse)) }
             return
         }
         completion?.resume(with:staged.map { ($0,response) })
@@ -172,6 +185,28 @@ struct API {
         } catch {
             guard let saved = await published(op) else { throw error }
             return saved
+        }
+    }
+
+    // Share the no-redirect transport and task cancellation with the app's update reader.
+    func updateResource(_ path: String, limit: Int64, progress: @escaping @Sendable (Int64) -> Void) async throws -> URL {
+        var route = request("updates/ios/" + path)
+        route.cachePolicy = .reloadIgnoringLocalCacheData
+        route.timeoutInterval = path == "stable" ? 15 : 60
+        let (tmp, response) = try await OriginalRequest(maximumBytes:limit, progress:progress).run(route)
+        do {
+            try Task.checkCancellation()
+            let status = (response as? HTTPURLResponse)?.statusCode
+            if status == 404 {
+                throw Message(path == "stable" ? "当前服务尚未发布 iPhone 更新" : "该版本已下架，请重新检查更新")
+            }
+            try check(response)
+            let size = try tmp.resourceValues(forKeys:[.fileSizeKey]).fileSize
+            guard status == 200, let size, size > 0, size <= limit else { throw Message("下载内容不完整，请重试") }
+            return tmp
+        } catch {
+            try? FileManager.default.removeItem(at:tmp)
+            throw error
         }
     }
 

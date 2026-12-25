@@ -2,6 +2,8 @@
 
 iPhone 的 [Home](../../ios/App/Home.swift) 负责标题菜单、三页状态保留、设备头像、附件标识与颜色。[room 时间流](../../ios/App/Room.swift)与[输入栏](../../ios/App/RoomComposer.swift)处理会话，[历史](../../ios/App/History.swift)处理分类查询，二者共用[附件预览](../../ios/App/FilePreview.swift)和[详情选文](../../ios/App/SelectedText.swift)。[设置](../../ios/App/Settings.swift)和[设备配对](../../ios/App/DeviceSettings.swift)沿用原有权限。这些视图仅在 iPhone 业务中使用。
 
+[关于 LittleCase](../../ios/App/UpdatePanel.swift)只属于 iPhone 设置。读取[更新状态](../../ios/App/AppUpdates.swift)和[版本及校验逻辑](../../ios/App/UpdateRelease.swift)，复用原件下载的无重定向传输、临时文件释放、系统分享和存储选择器。更新包不计入已下载的聊天附件。
+
 [本机头像](../../ios/App/AvatarSheet.swift)与 DeviceAvatar 共用本地动物资源。room 和历史按[本机照片批次](../../ios/App/PhotoBatches.swift)展示条目，[缩略图和照片堆](../../ios/App/PictureSample.swift)负责限高与实际图像裁圆角，[全屏看图](../../ios/App/PhotoGallery.swift)负责页码、翻页和下拉关闭。三处共用[当前连接的缓存](../../ios/App/InboxCache.swift)。
 
 [文件类型分派](../../ios/App/FileContent.swift)按实际下载结果选择[图片和动图](../../ios/App/PictureReader.swift)、[PDF](../../ios/App/PDFReader.swift)、[媒体](../../ios/App/MediaReader.swift)、[选文阅读](../../ios/App/SelectedText.swift)或系统 Quick Look。[原件下载](../../ios/App/FileDownload.swift)共用授权、进度、重试、临时文件生命周期和系统导出结果，直接下载与打开预览保持独立点击区域。
