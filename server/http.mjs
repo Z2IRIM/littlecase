@@ -45,8 +45,8 @@ function throttle() {
   }
 }
 
-// Enforce channel and owner boundaries before dispatching any private operation.
-function routes(store,origin,live,agents,push) {
+// The VPS serves the native API. Browser assets and browser sessions require explicit opt-in.
+function routes(store,origin,live,agents,push,web) {
   const {db} = store
   const checkPair = throttle()
   return async (req,res) => {
@@ -56,6 +56,11 @@ function routes(store,origin,live,agents,push) {
     const path = url.pathname
     const method = req.method
     if (!path.startsWith('/api/')) {
+      if (!web) {
+        res.writeHead(404,{'Content-Length':'0'})
+        res.end()
+        return
+      }
       requireThat(method==='GET','页面不存在',404)
       return assets(res,path)
     }
@@ -65,9 +70,10 @@ function routes(store,origin,live,agents,push) {
     if (verb==='POST /pair') {
       checkPair(req)
       const body = await readJson(req)
-      requireThat(body?.kind==='web' ? from===origin.origin : !from,'请使用对应的设备入口',403)
+      requireThat(body?.kind==='web' ? web && from===origin.origin : !from,'请使用对应的设备入口',403)
       return pair(db,res,body)
     }
+    requireThat(web || req.headers.authorization,'请重新连接设备',401)
     const actor = authenticate(db,req,res)
     live.watch(actor,res)
     if (!req.headers.authorization && method!=='GET') requireThat(from===origin.origin,'请从本站操作',403)
@@ -137,7 +143,7 @@ export function application(config,agents=interaction) {
   const lock = exclusive(store.root)
   const live = connections(store.db)
   const notifications=dispatcher(store.db,config.push)
-  const route = routes(store,origin,live,agents,config.push)
+  const route = routes(store,origin,live,agents,config.push,config.web===true)
   const server = createServer({key:config.key,cert:config.cert,minVersion:'TLSv1.2',requestTimeout:0},async(req,res)=>{
     for (const [name,value] of Object.entries(headers)) res.setHeader(name,value)
     req.setTimeout(120000,()=>req.destroy())

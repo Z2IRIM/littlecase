@@ -77,16 +77,37 @@ export function connection(slot='tool') {
   return row
 }
 
+// Only locally defined messages of this type may cross the desktop bridge.
+export class PairingError extends Error {}
+
+// Distinguish rejected invitations from proxy errors without copying upstream response text.
+function rejected(status) {
+  if(status===403)return '配对码无效、已使用或已过期。请生成新码，在 5 分钟内仅用于这台设备。'
+  if(status===429)return '配对请求过于频繁，请稍后再试。'
+  if(status===422)return '请检查设备名称，使用 1 至 60 个字符。'
+  if(status===404 || status===421)return '未找到 LittleCase 配对接口，请核对 HTTPS 服务根地址。'
+  return '服务拒绝了配对请求（HTTP '+status+'），请检查服务状态。'
+}
+
 // Create both channels at the same time; normal project and session switches need no pairing.
 export async function connect(url,name,code) {
-  const origin=address(url)
+  let origin
+  try { origin=address(url) }
+  catch { throw new PairingError('请输入以 https:// 开头的服务根地址，不要附带路径或查询参数。') }
+  if(typeof code!=='string'||!/^[0-9a-f]{32}$/i.test(code))
+    throw new PairingError('配对码格式不正确，请复制完整的 32 位一次性配对码。')
   const res=await fetch(origin+'/api/pair',{
     method:'POST',redirect:'error',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({kind:'native',name,code}),signal:AbortSignal.timeout(15000)
   })
-  if(!res.ok)throw new Error('设备配对失败，请核对一次性配对码')
-  const {device,credentials}=await res.json()
-  if(!device?.id || !['owner','tool'].every(k=>/^[\w-]{43}$/.test(credentials?.[k])))throw new Error('配对结果无效')
-  for(const slot of ['owner','tool'])secure(slot,{origin,device,token:credentials[slot]})
+  if(!res.ok)throw new PairingError(rejected(res.status))
+  const {device,credentials}=await res.json().catch(()=>null) ?? {}
+  if(!device?.id || !['owner','tool'].every(k=>/^[\w-]{43}$/.test(credentials?.[k])))
+    throw new PairingError('没有收到有效的配对结果，请核对服务地址和设备授权记录。')
+  try {
+    for(const slot of ['owner','tool'])secure(slot,{origin,device,token:credentials[slot]})
+  } catch {
+    throw new PairingError('服务已授权，但本机未能保存完整凭据。请检查系统凭据存储，并在设备管理中核对此次授权。')
+  }
   return {origin,device}
 }

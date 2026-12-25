@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import { getCACertificates,setDefaultCACertificates } from 'node:tls'
-import { connect,connection } from '../plugin/vault.mjs'
+import { connect,connection,PairingError } from '../plugin/vault.mjs'
 
 export const root='littlecase://app/'
 export const uuid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
@@ -35,6 +35,19 @@ function asset(path) {
   return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Content-Security-Policy':csp,'X-Content-Type-Options':'nosniff'}})
 }
 
+// Classify local network errors without revealing hostnames, certificates or raw exceptions.
+function connectionMessage(error) {
+  if(error instanceof PairingError)return error.message
+  const code=error?.cause?.code ?? error?.code ?? ''
+  if(['ENOTFOUND','EAI_AGAIN'].includes(code))return '无法解析服务域名，请核对域名和 DNS。'
+  if(/CERT|TLS|SSL|SELF_SIGNED|UNABLE_TO_VERIFY|UNABLE_TO_GET_ISSUER/.test(code))
+    return 'HTTPS 证书或安全连接验证失败，请检查域名、证书和系统时间。'
+  if(error?.name==='TimeoutError'||/TIMEOUT|ETIMEDOUT/.test(code))
+    return '连接超时，请检查网络和服务状态。若正在配对，请先核对设备授权记录。'
+  if(code==='ECONNREFUSED')return '服务器拒绝连接，请核对服务端口和运行状态。'
+  return '连接中断，请检查网络和服务状态。'
+}
+
 // Forward only the public owner contract, with no cookies, arbitrary upstream headers or external navigation.
 export async function route(request) {
   try {
@@ -45,7 +58,8 @@ export async function route(request) {
     if(pathname==='/api/pair' && method==='POST'){
       const {origin,name,code}=await request.json()
       await connect(origin,name,code)
-      owner=connection('owner')
+      try { owner=connection('owner') }
+      catch { throw new PairingError('服务已授权，但本机无法读取凭据。请检查系统凭据存储。') }
       return Response.json({device:owner.device})
     }
     if(!paths.test(pathname) || !['GET','POST','PUT','DELETE'].includes(method))return new Response(null,{status:403})
@@ -64,7 +78,7 @@ export async function route(request) {
       if(value)keep.set(name,value)
     }
     return new Response(response.body,{status:response.status,headers:keep})
-  } catch {
-    return Response.json({message:'无法连接，请检查服务地址、证书或配对码'},{status:503})
+  } catch (error) {
+    return Response.json({message:connectionMessage(error)},{status:error instanceof PairingError?400:503})
   }
 }

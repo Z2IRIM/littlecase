@@ -28,7 +28,7 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
       {reason && <div role="status">{reason}</div>}
       <label>设备名称<input name="name" type="text" placeholder="例如，办公室电脑" maxLength={60} required/></label>
       <label>一次性配对码<input name="code" type="password" autoComplete="one-time-code" maxLength={64} required/></label>
-      <p className="lc-small">从已连接设备的“设备管理”或服务管理端获取配对码。</p>
+      <p className="lc-small">从已连接设备或服务管理端获取配对码。每台设备使用一个新码，5 分钟内有效。</p>
       {error && <p className="lc-error" role="alert">{error}</p>}
       <button className="lc-blue" disabled={busy}>{busy?'正在连接…':'连接'}</button>
     </form>
