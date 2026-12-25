@@ -56,7 +56,19 @@ export function showPage({model,run,visit,now,confirmTask,render,section,compact
      spec('storage','SQLite 数据库',model.integrity?'快速检查通过':'检查异常',model.integrity?'positive':'negative'),
      spec('server','应用容器',good?'运行中':'已停止',good?'':'negative'),
      spec('clean','到期清理',!good?'已暂停':model.fault?'需要复核':'每 15 秒检查',model.fault?'warning':''))
-   page.append(banner,specs,subheading('磁盘使用',button('管理存储','link',()=>visit('disk'))))
+   page.append(banner,specs)
+   if(window.consoleBridge.integrated){
+     const canUpdate=['0.2.0','0.3.0'].includes(model.version)
+     const update=button('备份并更新','primary',()=>confirmTask('备份并更新服务端？',
+       '短暂停止收发，创建并校验备份。启动检查失败时自动回退到此前版本。','开始更新',
+       ()=>run('upgrade',{},'已更新服务端并完成校验。'),
+       {rows:[['当前版本',model.version],['目标版本',model.availableVersion],['已有授权','保留']]}))
+     update.disabled=!good||!model.https||!model.integrity
+     const label=canUpdate?'可更新至 '+model.availableVersion:model.version===model.availableVersion?'与客户端内置版本一致':'请核对客户端与服务端版本'
+     page.append(el('div','spread spec',el('span','copy',el('strong','','服务端 '+(model.version||'版本未知')),el('span','hint',label)),
+       canUpdate?update:el('span','hint',model.web?'网页客户端已启用':'仅开放 API')))
+   }
+   page.append(subheading('磁盘使用',button('管理存储','link',()=>visit('disk'))))
    showDisk(page,true)
    const last=model.snapshots[0]
    page.append(el('div','overview-links',

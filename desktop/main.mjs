@@ -6,6 +6,7 @@ import { join,basename } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { randomUUID } from 'node:crypto'
 import { root,uuid,route,trustSystem,instance,fetchOwner } from './transport.mjs'
+import { setupWindow,showManagement } from './management.mjs'
 
 protocol.registerSchemesAsPrivileged([{scheme:'littlecase',privileges:{
   standard:true,secure:true,supportFetchAPI:true,stream:true
@@ -13,6 +14,7 @@ protocol.registerSchemesAsPrivileged([{scheme:'littlecase',privileges:{
 app.setName('LittleCase')
 app.setAppUserModelId('org.littlecase.desktop')
 let win
+let setup
 let settings
 let reminders=false
 const notices=new Map()
@@ -74,14 +76,23 @@ function createWindow() {
     }
   })
   win.removeMenu()
+  setup=setupWindow(win)
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',e=>e.preventDefault())
   win.once('ready-to-show',()=>win.show())
   win.on('closed',()=>{win=null})
-  win.loadURL(root)
+  win.loadURL(root).then(()=>{
+    if(process.argv.includes('--manage')&&setup.available())void showManagement()
+  })
 }
 
-app.whenReady().then(()=>{
+if(!app.requestSingleInstanceLock())app.quit()
+else app.whenReady().then(()=>{
+  app.on('second-instance',(_event,args)=>{
+    if(win?.isMinimized())win.restore()
+    win?.focus()
+    if(win&&args.includes('--manage'))void showManagement()
+  })
   trustSystem()
   settings=join(app.getPath('userData'),'notify.txt')
   reminders=existsSync(settings) && readFileSync(settings,'utf8')==='on'
@@ -89,6 +100,8 @@ app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((_web,_permission,callback)=>callback(false))
   session.defaultSession.setPermissionCheckHandler(()=>false)
   action('instance',instance)
+  action('setup',input=>setup.task(input))
+  action('management',()=>showManagement())
   action('save',save)
   action('copy',text=>{
     if(typeof text!=='string'||text.length>100000)throw new Error('不支持复制')

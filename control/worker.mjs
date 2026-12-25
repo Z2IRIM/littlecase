@@ -11,7 +11,8 @@ const actions={
   policy:['rules','保存文件规则'],cleanup:['disk','复核并清理'],backup:['backups','创建并校验备份'],
   verify:['backups','校验备份'],delete:['backups','删除备份'],stage:['backups','恢复到新目录'],
   discard:['backups','放弃恢复副本'],activate:['backups','切换恢复副本'],
-  start:['overview','启动服务'],restart:['overview','重启服务'],check:['overview','检查服务']
+  start:['overview','启动服务'],restart:['overview','重启服务'],check:['overview','检查服务'],
+  upgrade:['overview','更新服务端']
 }
 
 // Resolve effective authorization per channel without disclosing credential digests.
@@ -107,6 +108,10 @@ function processRequest(store,request) {
       if(phase==='preflight') { verify(id,true); return {} }
       requireThat(phase==='completed')
       detail='已切换到恢复副本，原实例已保留。需要重新配对设备。'
+      break
+    case 'upgrade':
+      requireThat(phase==='completed')
+      detail='版本切换成功，已复核 HTTPS、数据及设备授权。'
       break
     case 'check': case 'restart': case 'start':
       requireThat(phase==='completed')

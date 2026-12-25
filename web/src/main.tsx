@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { api,type Session } from './api'
 import { Brand,mark } from './marks'
 import { Pairing } from './Connection'
+import { Start } from './Start'
 import { Compose,type Panel } from './Compose'
 import { Timeline,useTimeline } from './Timeline'
 import { Transfers } from './Transfers'
@@ -13,6 +14,9 @@ import './app.css'
 
 // Unmount the complete private UI as soon as any request reports revocation.
 function App() {
+  const [desktop,setDesktop]=useState<SetupResult>()
+  const [skipped,skip]=useState(false)
+  const [invite,add]=useState(false)
   const [session,set]=useState<Session>()
   const [reason,explain]=useState('')
   const [busy,loading]=useState(true)
@@ -41,6 +45,22 @@ function App() {
     resume.current?.()
     void refresh()
   },[refresh])
+  // Re-read roles after pairing, migration or returning from the private management renderer.
+  const updateDesktop=useCallback(async()=>{
+    if(window.littlecase)setDesktop(await window.littlecase.setup({op:'info'}))
+  },[])
+  useEffect(()=>{
+    void updateDesktop()
+    return window.littlecase?.onManagementClose(()=>{void updateDesktop();void refresh()})
+  },[refresh,updateDesktop])
+  useEffect(()=>{void updateDesktop()},[session?.id,updateDesktop])
+  // Keep an existing paired session while attaching SSH management for the same instance.
+  async function ready(showInvite=false){
+    add(showInvite)
+    await updateDesktop()
+    await refresh()
+  }
+  function manage(){void window.littlecase?.management()}
   useEffect(()=>{
     // Invalidate delayed refreshes when the server rejects the device.
     function expired(){
@@ -115,20 +135,24 @@ function App() {
       document.removeEventListener('visibilitychange',wake)
     }
   },[session?.id,refresh,reconnect])
-  if(!session && busy) return <main className="connect-page"><Brand/></main>
+  if(!session && busy || window.littlecase&&!desktop) return <main className="connect-page"><Brand/></main>
+  if(window.littlecase&&desktop&&(!session||desktop.legacy&&!skipped))
+    return <Start key={session?.id||'new'} info={desktop} reason={reason} ready={ready} skip={()=>skip(true)} manage={manage}/>
   if(!session && reason && !reason.includes('已断开')) return <main className="connect-page">
     <section className="lc-dialog lc-config"><Brand/><p role="alert">{reason}</p>
       <button className="lc-blue" onClick={refresh}>重新连接</button></section>
   </main>
   if(!session) return <Pairing reload={refresh} reason={reason}/>
-  return <Inbox key={session.id} session={session} online={online && live} refresh={reconnect} revision={refreshNo}/>
+  return <Inbox key={session.id} session={session} online={online && live} refresh={reconnect} revision={refreshNo}
+    desktop={desktop} invite={invite} manage={manage} migrate={()=>skip(false)}/>
 }
 
 // Preserve composition drafts, selected detail and searches on background refresh.
-function Inbox({session,online,refresh,revision}:{
+function Inbox({session,online,refresh,revision,desktop,invite,manage,migrate}:{
   session:Session;online:boolean;refresh:()=>void;revision:number
+  desktop?:SetupResult;invite:boolean;manage:()=>void;migrate:()=>void
 }) {
-  const [panel,open]=useState<Panel>()
+  const [panel,open]=useState<Panel|undefined>(invite?'invite':undefined)
   const [draft,edit]=useState('')
   const [message,notice]=useState('')
   const [drafts]=useState<Drafts>(()=>new Map())
@@ -148,12 +172,14 @@ function Inbox({session,online,refresh,revision}:{
       <button className="lc-connect" data-offline={!online} aria-label="设备管理" onClick={()=>open('devices')}>
         <b/><span className="status-label">{online?'已连接':'正在重连'}</span><span className="compact-device">{mark('devices')}</span>
       </button>
-      <button className="lc-plain" onClick={()=>open('rules')}>{mark('settings')}文件设置</button>
+      <button className={'lc-plain'+(desktop?' desktop-rule':'')} onClick={()=>open('rules')}>{mark('settings')}文件设置</button>
+      {desktop&&<button className="lc-plain" onClick={()=>open('settings')}>{mark('gear')}设置</button>}
     </header>
     {!online && <div role="status" className="offline">连接中断，内容可能已更新。<button onClick={refresh}>重新连接</button></div>}
     <main className="lc-body" data-open={model.open}>
       <aside className="lc-side" aria-label="收件箱列表" ref={model.side}>
-        <h2>收件箱</h2>
+        <div className="lc-line"><h2>收件箱</h2>
+          {desktop&&<button className="lc-plain" onClick={()=>open('invite')}>{mark('plus')}添加设备</button>}</div>
         <Transfers policy={session.policy} write={write} done={refresh} active={!panel}/>
         <Timeline model={model}/>
       </aside>
@@ -163,7 +189,8 @@ function Inbox({session,online,refresh,revision}:{
           <div className="lc-empty">{model.detailError || (model.selected?'正在读取…':'选择条目查看详情')}</div>}
       </section>
     </main>
-    {panel && <Compose panel={panel} close={()=>open(undefined)} notice={notice}
+    {panel && <Compose key={panel} panel={panel} close={()=>open(undefined)} notice={notice}
+      settings={{desktop,open,manage,migrate}}
       draft={draft} edit={edit} session={session} refresh={refresh}/>}
     {message && <div role="status" className="lc-toast">{message}</div>}
   </div>

@@ -17,5 +17,25 @@ if (-not $Isolated) {
     $link.TargetPath = $exe
     $link.WorkingDirectory = $target
     $link.Save()
+
+    # Keep an existing LittleCase management shortcut, and preserve its original target for rollback.
+    $adminLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LittleCase 服务管理.lnk'
+    if (Test-Path -LiteralPath $adminLink -PathType Leaf) {
+        $previous = $shell.CreateShortcut($adminLink)
+        $oldBase = Join-Path $env:LOCALAPPDATA 'Programs/LittleCaseConsole'
+        $legacy = $previous.TargetPath.StartsWith($oldBase+'\',[StringComparison]::OrdinalIgnoreCase) -and
+            [IO.Path]::GetFileName($previous.TargetPath) -eq 'LittleCaseConsole.exe'
+        $unified = $previous.TargetPath.StartsWith($base+'\',[StringComparison]::OrdinalIgnoreCase) -and
+            [IO.Path]::GetFileName($previous.TargetPath) -eq 'LittleCase.exe' -and $previous.Arguments -eq '--manage'
+        if ($legacy -or $unified) {
+            Copy-Item -LiteralPath $adminLink -Destination (Join-Path $target 'previous-management.lnk')
+            $previous.TargetPath = $exe
+            $previous.WorkingDirectory = $target
+            $previous.Arguments = '--manage'
+            $previous.IconLocation = $exe+',0'
+            $previous.Description = 'LittleCase 服务管理'
+            $previous.Save()
+        }
+    }
 }
 Write-Output 'LittleCase installed.'

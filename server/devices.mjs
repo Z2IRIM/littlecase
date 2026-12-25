@@ -29,6 +29,20 @@ export function invitationId(fingerprint) {
   return digest('invitation:'+fingerprint)
 }
 
+// A device may cancel only its own unused invitation, never one from another issuer.
+export function cancelInvitation(db,actor,id) {
+  requireThat(/^[a-f0-9]{64}$/.test(id))
+  return atomic(db,()=>{
+    const row=db.prepare('SELECT digest FROM invitations WHERE issuer=? AND until>?').all(actor.id,Date.now())
+      .find(c=>invitationId(c.digest)===id)
+    requireThat(row,'配对码已使用或已失效',404)
+    db.prepare('DELETE FROM invitations WHERE issuer=? AND digest=?').run(actor.id,row.digest)
+    audit(db,'access','作废配对码','已作废本机生成的配对码。',actor.name)
+    changed(db,'devices')
+    return {cancelled:true}
+  })
+}
+
 // Avoid persistent browser credentials accessible from page scripts.
 function setCookie(res, value) {
   res.setHeader('Set-Cookie', cookie + '=' + value + '; Path=/; Max-Age=' + lease / 1000 + '; Secure; HttpOnly; SameSite=Strict')

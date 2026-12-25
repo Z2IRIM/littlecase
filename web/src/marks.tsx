@@ -11,6 +11,14 @@ export function Brand() {
 }
 
 const shapes = {
+  arrow:'M4 12h16m-7-7 7 7-7 7',
+  server:'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1m-1 11h1',
+  key:'M14 10a5 5 0 1 1 0 4L5 23H2v-4l2-2h3v-3h3zM18 8h.1',
+  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+  plus:'M12 4v16M4 12h16',
+  check:'m4 12 5 5L20 6',
+  bell:'M5 16v-6a7 7 0 0 1 14 0v6l2 2H3zM10 21h4',
+  gear:'M12 3v2m0 14v2m-9-9h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-4 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   settings:'M3 7h6m5 0h7M3 17h11m5 0h2M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
   upload:'M3 14v6h18v-6m-9 2V3m-5 5 5-5 5 5',

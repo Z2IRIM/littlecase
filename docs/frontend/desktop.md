@@ -1,10 +1,12 @@
 # 桌面应用
 
-先按[服务手册](../service/operations.md)准备可访问的 HTTPS 站点。网页与两个桌面平台共享[收件箱界面](../../web/src/main.tsx)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。当前提供开发用压缩包，Windows 尚无发布签名，macOS 仅在安装时本机临时签名。正式对外分发前还需完成签名、系统通知和升级验证。
+Windows 0.3.1 包含[部署与恢复向导](../../web/src/Start.tsx)、[收件箱](../../web/src/main.tsx)和[服务管理](../service/console.md)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。当前提供开发用压缩包，Windows 尚无发布签名，macOS 仅在安装时本机临时签名。平台覆盖见[交付记录](../planning/unified-release.md)。
 
 ## 安装与使用
 
-0.2.0 在「设备管理 → 添加设备」同时显示二维码和一次性配对码。桌面收件箱内置网页资源，需要更新桌面包才能显示二维码。原有连接可复用。独立的 [Windows 服务管理窗口](../service/console.md)通过 SSH 工作，与收件箱的配对和设备授权分开。
+- 新实例选择「部署到我的 VPS」，按[服务手册](../service/operations.md)准备域名与 SSH 授权。检查通过后确认文件规则，部署成功后自动为本机配对。
+- 普通设备选择「连接已有收件箱」。可粘贴完整配对信息，核对目标后确认，或手动填写地址与一次性码。检查连接仅探测匿名接口。
+- 更换管理电脑时选择「找回服务管理权限」，验证 SSH 后连接已有服务。旧版已配对且本机存在原管理配置时，选择「验证并继续」即可迁移。新版独立保存主机公钥绑定并沿用原 SSH 密钥路径，不复制私钥。已授权电脑可从设置进入管理页，原桌面管理快捷方式通过 `--manage` 打开同一窗口。
 
 先核对下载来源、版本和 SHA-256，再解压到新目录。系统拒绝运行时使用受信任的开发环境或经过正式签名的发行包，不关闭平台安全检查。
 
@@ -14,7 +16,7 @@
 | Apple 芯片 Mac | 下载 darwin-arm64 版，使用系统归档实用工具解压，保留框架符号链接。安装机需要 Xcode 命令行工具。在终端执行 `bash Install-LittleCase.command`，安装器编译钥匙串助手，签名并验证后放入当前用户的 Applications 目录 |
 | Intel Mac | 选择 darwin-x64 版，安装步骤相同。此架构仅做归档校验，未在 Intel 实机运行 |
 
-首次使用时在客户端内输入 HTTPS 服务根地址、本机名称和独立的一次性配对码。每台设备需要新码，二维码与文字码只能合计使用一次。域名首页默认返回 404，可在客户端中验证连接。同一系统用户可与[插件](../service/agents.md)共享设备连接。Windows 使用 DPAPI，macOS 使用系统钥匙串。升级或 macOS 钥匙串访问控制变化时可能出现系统提示。
+每台设备需要新码，二维码与文字码只能合计使用一次。域名首页默认返回 404，可在客户端中验证连接。同一系统用户可与[插件](../service/agents.md)共享设备连接。Windows 使用 DPAPI，macOS 使用系统钥匙串。升级或 macOS 钥匙串访问控制变化时可能出现系统提示。
 
 0.2.1 区分地址、解析、证书、超时、配对码、服务拒绝和凭据存储错误。连接超时或本机保存失败时先查设备授权，确认服务端有无完成配对。不要反复提交旧码。保留系统和 Node 的证书校验，遇到合成地址时按原域名验证 HTTPS 请求。
 
@@ -25,7 +27,7 @@
 
 ## 构建和边界
 
-1. 按[服务手册](../service/operations.md)构建 Web。单独运行 `npm ci --prefix desktop --ignore-scripts` 安装桌面锁文件中的依赖。
+1. 按[服务手册](../service/operations.md)构建 Web，再用 `npm run build:console` 构建本地管理页。单独运行 `npm ci --prefix desktop --ignore-scripts` 安装桌面锁文件中的依赖。Windows 封装机需要 .NET Framework 的 C# 编译器构建 SSH 密码对话框。
 2. 从 [Electron 发布页](https://github.com/electron/electron/releases)获取与 [desktop/package.json](../../desktop/package.json) 相同版本、平台及架构的原始 ZIP，保留文件名，放在单独缓存目录。使用 Python 3.11 或以上执行 `python desktop/package.py <平台> <缓存目录>`，平台为 win32-x64、darwin-arm64 或 darwin-x64。
 3. [打包脚本](../../desktop/package.py)检查 Electron 自带清单的 SHA-256，组装本地页面、原生入口、许可证、凭据助手和安装脚本，检查压缩包可读性。输出在 release 目录，禁止覆盖同名产物。
 4. [主进程](../../desktop/main.mjs)验证窗口、主框架和页面来源。[预加载接口](../../desktop/preload.cjs)只开放具体动作。[本地协议](../../desktop/transport.mjs)限定静态资源、接口和转发请求头，使用系统及 Node 信任根，拒绝重定向。凭据仅由本机受信任代码使用。设计参考 [Electron 安全指南](https://www.electronjs.org/docs/latest/tutorial/security)。

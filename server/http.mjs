@@ -2,7 +2,7 @@ import { createServer } from 'node:https'
 import { readFileSync, existsSync, lstatSync, realpathSync } from 'node:fs'
 import { join,extname } from 'node:path'
 import { webRoot,openStore } from './data.mjs'
-import { authenticate, pair, invite, revoke } from './devices.mjs'
+import { authenticate, pair, invite, revoke, cancelInvitation } from './devices.mjs'
 import { key,Fault,readJson,requireThat } from './input.mjs'
 import { cleanup,download,upload,uploadReceipt } from './files.mjs'
 import { session,detail,prior,sendText,list,updatePolicy } from './inbox.mjs'
@@ -86,6 +86,7 @@ function routes(store,origin,live,agents,push,web) {
     if (verb==='GET /session') return session(db,actor)
     if (verb==='GET /events') return live.subscribe(req,res,url)
     if (verb==='POST /invitations') return invite(db,actor.id)
+    if (method==='DELETE' && path.startsWith('/api/invitations/')) return cancelInvitation(db,actor,path.slice('/api/invitations/'.length))
     if (verb==='POST /files') return upload(store,actor,req)
     if (method==='GET') {
       const match = /^\/api\/files\/([^/]+)\/(preview|content)$/.exec(path)

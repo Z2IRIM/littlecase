@@ -7,6 +7,11 @@ let busy=false,reading=null,lastRead=0,connected=false
 let filterType='',filterResult='',logPage=0,openLog=''
 const now=()=>Date.now()+offset
 const bridge=window.consoleBridge
+if(bridge.integrated)bridge.onUpdate(step=>{
+  const stages={release:'正在核对新版服务端文件…',backup:'正在创建并校验离线备份…',
+    switch:'正在切换收件箱版本…',check:'正在检查 HTTPS、数据库和设备授权…',rollback:'启动检查未通过，正在恢复原版本…'}
+  if(Object.hasOwn(stages,step))notice(stages[step])
+})
 
 // Keep sensitive values in memory only. A disconnected window cannot submit actions using stale data.
 function disconnected(){
@@ -49,7 +54,7 @@ async function run(op,args,message){
   if(busy||!connected)return
   busy=true
   ui('shell').inert=true
-  notice('正在处理，请稍候…')
+  notice(op==='upgrade'?'正在备份并更新，收件箱会短暂断开。请保持管理窗口开启。':'正在处理，请稍候…')
   try {
     if(reading)await reading
     const result=await bridge.call({op,...args})
@@ -97,18 +102,28 @@ async function run(op,args,message){
  function render(){
    if(!connected)return
    root.querySelector('.domain').textContent=new URL(model.origin).host
+   ui('version').textContent=model.version?'服务端 '+model.version:'LittleCase'
    ui('identity').replaceChildren(icon('lock',15),'SSH 已连接')
    drawMenu()
    ui('page').dataset.section=section
    ui('page').hidden=section==='access'
    ui('access').hidden=section!=='access'
    ui('page').replaceChildren()
+   root.querySelectorAll('[data-rebind]').forEach(item=>item.remove())
    ui('items').replaceChildren()
    ui('details').replaceChildren()
    const context={model,run,visit,now,confirmTask,render,section,compactEvent}
    if(section==='access')showAccess(context)
    else if(section==='history')historyPage()
    else showPage(context)
+   if(bridge.integrated&&!model.paired&&model.running&&model.https){
+     const connect=button('连接本机','primary',()=>confirmTask('将本机连接到收件箱？',
+       '使用当前 SSH 授权为本机配对，其他设备保持不变。','确认连接',()=>run('bind',{},'已连接本机，可以返回收件箱。')))
+     const box=el('div','spread notice',el('span','','本机尚未连接到收件箱。'),connect)
+     if(section==='access')ui('access').prepend(box)
+     else ui('page').prepend(box)
+     box.dataset.rebind='1'
+   }
  }
  // Describe the affected objects and keep keyboard focus inside the confirmation.
  function confirmTask(title,description,label,callback,{rows=[],danger=false}={}){
@@ -201,6 +216,9 @@ async function run(op,args,message){
  }
 
  action('cancel').onclick=clearConfirm
+ if(bridge.integrated)ui('identity').parentElement.append(button('返回收件箱','quiet',()=>{
+   if(!busy&&!choice)bridge.exit()
+ }))
  action('approve').onclick=()=>{
    const commit=pendingClick
    clearConfirm()

@@ -116,6 +116,10 @@ export function showAccess({model,run,confirmTask,render,now}){
    }else info.append(el('div','stamp',icon('lock'),'配对码仅在生成设备上显示'),el('p','muted','可在此作废这次邀请，发码设备的授权保持不变。'))
    const controls=el('div','actions')
    controls.append(button('作废配对码','danger quiet',()=>ask('code',c.id)))
+   if(own(c)&&window.consoleBridge.integrated)controls.append(button('复制配对信息','quiet',async()=>{
+     const ok=await window.consoleBridge.copy(grants.get(c.id),true)
+     notice(ok?'已复制地址与配对码，仅发给自己的设备。':'复制失败，请重新操作。',!ok)
+   },'copy'))
    if(own(c))controls.append(button('复制配对码','primary',async()=>{
      const ok=await window.consoleBridge.copy(grants.get(c.id))
      notice(ok?'配对码已复制。':'无法复制，请手动选择配对码。',!ok)

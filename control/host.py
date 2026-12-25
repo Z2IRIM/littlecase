@@ -50,7 +50,10 @@ def observe():
                     online = tls.makefile('rb').readline(256).split()[1:2] == [b'401']
         except OSError:
             pass
-    return dict(origin=origin,running=state['Running'],started=int(started*1000),https=online)
+    release = next((Path(m['Source']).name for m in app['Mounts'] if m['Destination']=='/app'), '')
+    return dict(origin=origin,running=state['Running'],started=int(started*1000),https=online,
+                version=release if re.fullmatch(r'[0-9]+[.][0-9]+[.][0-9]+',release) else '',
+                web=any(item=='LC_WEB=1' for item in app['Config']['Env']))
 
 
 def worker(request):

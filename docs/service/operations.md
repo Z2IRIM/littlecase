@@ -2,7 +2,19 @@
 
 一套实例供一位所有者使用。只运行一个服务进程。服务、数据目录和网络入口都需要在发送设备关机后保持在线。选择受维护且已更新安全补丁的 Node.js 24 LTS 或更新的兼容版本。开发验证用 Node 24.14、npm 11.9 和内置 node:sqlite，后者在该环境仍标为实验性。
 
-0.3.0 默认只提供 API，VPS 部署仅需要 `server/` 和 Node 内置模块。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
+## 用桌面应用部署
+
+1. 准备独立 Linux VPS，建议 Ubuntu 24.04，支持 x64 或 ARM64。需要 Python 3.9 以上、OpenSSL、systemd、至少 2 GB 可用空间和可用的 root 或免交互 sudo。桌面端需要系统 OpenSSH。请将域名的 A 和 AAAA 记录指向该主机。
+2. 在[桌面端](../frontend/desktop.md)选择「部署到我的 VPS」。可复用已信任的 SSH 配置。手填连接时通过 VPS 控制台独立核对 ED25519 指纹，支持系统密钥、选择密钥文件或由原生窗口按次询问密码。已有固定指纹变更时先在提供商处核对。切勿关闭身份检查。
+3. 确认域名、端口和首次建库的文件规则。向导预填 24 小时和 100 MB，仅在确认首次部署时生效。已有实例走连接路径，保留原规则与数据。已有 Docker 和 Compose v2 时直接使用，缺少组件时仅支持使用 Ubuntu 软件源安装确认页列出的组件。
+4. 80 和 443 空闲时，[部署程序](../../control/provision.py)使用固定摘要的 Node 和 Caddy 镜像配置自动 HTTPS。已有网站占用端口时保留原站点，可选择自行接入反向代理。将域名转发到本机 `https://127.0.0.1:18443`，信任 `/opt/littlecase/tls/upstream.crt`，保留 Host、事件流和上传大小，代理应在本机 443 也能通过该域名完成 TLS 校验。应用上游仅绑定回环。
+5. 等待证书或中断时选择「继续上次部署」。重新探测同一实例，沿用远端保存的安装进度与原数据库。成功后电脑自动配对，可直接生成二维码添加手机。更换电脑用「找回服务管理权限」，找不到实例时直接返回。连接未完成时先检查服务与授权，再决定是否重新操作。
+
+日常维护见[私有管理页](./console.md)，升级条件与回退见[交付记录](../planning/unified-release.md)。部署参考 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)、[反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)和 [Ubuntu Compose v2](https://packages.ubuntu.com/noble/docker-compose-v2)。
+
+## 单独运行 API
+
+0.4.0 默认只提供 API。手动运行 API 仅需要 `server/` 和 Node 内置模块，启用桌面管理还需要上述受管布局。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
 
 从源码构建桌面客户端时，在构建机执行以下命令。
 
