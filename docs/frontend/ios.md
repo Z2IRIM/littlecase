@@ -26,6 +26,17 @@ xcrun simctl launch booted org.littlecase.mobile
 
 安装包不包含测试证书、配对码或预置服务地址。实际连接需要自行部署的 HTTPS 实例。
 
+### 用 SideKite 签名真机包
+
+在 Mac 仓库根目录执行 `python3 scripts/package-ios.py`，可在 `release` 得到 `LittleCase-0.1.0-iPhone-resign.ipa`。[打包脚本](../../scripts/package-ios.py)构建 iPhoneOS arm64 Release，先处理扩展再处理主应用，并在解包后复核三个目标。包中只有用于传递权限声明的本地临时签名，不含开发者证书私钥和设备描述文件。安装前必须重新签名。该命令不会登记设备、创建证书或上传应用。
+
+1. 将 IPA 导入 [SideKite](https://sidekite.zhosix.com/faq/)。选择能为目标 iPhone 签名并支持推送的开发者团队。保留分享扩展和小组件，三个目标均需有效签名和匹配的描述文件。建议保留原标识 `org.littlecase.mobile`、`org.littlecase.mobile.Share` 和 `org.littlecase.mobile.Widget`。如果主标识有变，扩展也必须使用相应的新前缀。
+2. 重签工具需要将 `LCRESIGN00` 占位前缀替换为真实签名的 App ID 前缀。三个目标的 [Keychain Access Groups](https://developer.apple.com/documentation/xcode/configuring-keychain-sharing) 都要包含“App ID 前缀 + 点 + 最终主应用标识”。扩展若仅有各自的访问组，将无法复用主应用的配对。换团队或更改主标识后，原凭据可能无法继续访问。
+3. 主应用的 App ID 和描述文件必须授权 Push Notifications，重签结果需保留 [aps-environment](https://developer.apple.com/documentation/bundleresources/entitlements/aps-environment)。待签包声明 `production`。如果使用支持推送的开发描述文件，最终权限应按该文件匹配 `development`。不要选择移除推送或移除扩展。若签名材料不支持推送，即使安装成功也不能完成通知验收。
+4. 在[服务端](../service/operations.md)配置相同团队的推送密钥，`LC_APNS_TOPIC` 使用最终主应用标识，`LC_APNS_ENV` 使用签名后的环境。安装后先配对，再开启提醒，另用一台设备发消息检查锁屏通知和点按跳转。
+
+只有外部签名构建启用 `LITTLECASE_RESIGN`。编译时尚不知道最终签名的前缀，因此[连接存储](../../ios/Shared/Device.swift)通过不含凭据的临时钥匙串项读取默认组并立即清理，再按外层主应用标识限定实际读写。无法访问共享组时不会降级保存到明文。常规 Xcode 构建仍使用编译时配置的共享组。
+
 ## 使用
 
 1. 按[服务手册](../service/operations.md)准备系统信任的 HTTPS 地址和一次性配对码。手机须能直接访问该站点。首次连接在应用中输入地址、名称和码。

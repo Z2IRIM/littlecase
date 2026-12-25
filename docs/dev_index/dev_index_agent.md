@@ -5,7 +5,7 @@ G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以
 - [私有服务运行、配对、存储和恢复](../service/operations.md)
 - [MCP、Codex 插件和交互回执](../service/agents.md)
 - [Windows 与 macOS 安装、构建和系统接口](../frontend/desktop.md)
-- [iOS 应用、分享扩展、小组件和推送](../frontend/ios.md)
+- [iOS 应用、分享扩展、小组件和推送](../frontend/ios.md)，含[真机 IPA 打包与 SideKite 签名](../frontend/ios.md#用-sidekite-签名真机包)
 - [初版验证记录与覆盖范围](../planning/verification.md)，含[四端收发矩阵及模拟器与真机的区别](../planning/verification.md#四端互通)
 
 - [开发计划、Gate 依赖与验收追踪](../planning/development-plan.md)
