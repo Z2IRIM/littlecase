@@ -1,6 +1,6 @@
 {
   "name": "littlecase",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
@@ -10,11 +10,13 @@
   },
   "scripts": {
     "build": "tsc -p web/tsconfig.json && vite build web",
+    "build:console": "vite build control/ui --base=./",
     "start": "node server/main.mjs",
     "admin": "node server/admin.mjs",
     "check": "node scripts/check.mjs"
   },
   "dependencies": {
+    "qr": "0.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

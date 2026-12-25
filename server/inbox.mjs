@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { atomic, changed, policy } from './data.mjs'
+import { atomic, audit, changed, policy } from './data.mjs'
 import { content, key, limits, requireThat, shape } from './input.mjs'
-import { devices } from './devices.mjs'
+import { devices, invitationId } from './devices.mjs'
 
 // A single revision invalidates cached queries and is safe to put in event frames.
 export function revision(db) {
@@ -102,10 +102,12 @@ export function list(db, body) {
 }
 
 // All owner clients share the latest policy; stale devices never change past records.
-export function updatePolicy(db, body) {
+export function updatePolicy(db, body, actor='管理页',expectedVersion) {
   const { hours,mb } = limits(body)
   return atomic(db, () => {
+    if(expectedVersion!==undefined) requireThat(policy(db).version===expectedVersion,'规则已变更，请刷新后重试',409)
     db.prepare('INSERT INTO policies(hours,mb) VALUES(?,?)').run(hours,mb)
+    audit(db,'rules','保存文件规则',`新上传的文件保留 ${hours} 小时，单件上限 ${mb} MB。`,actor)
     changed(db,'policy')
     return policy(db)
   })
@@ -113,5 +115,7 @@ export function updatePolicy(db, body) {
 
 // Keep account connection details out of the tool API.
 export function session(db, actor) {
-  return { id:actor.id, name:actor.name, policy:policy(db), devices:devices(db), revision:revision(db), now:Date.now() }
+  const pending=db.prepare('SELECT digest FROM invitations WHERE issuer=? AND until>?').all(actor.id,Date.now())
+  return { id:actor.id, name:actor.name, policy:policy(db), devices:devices(db), revision:revision(db),
+    pending:pending.map(row=>invitationId(row.digest)),now:Date.now() }
 }

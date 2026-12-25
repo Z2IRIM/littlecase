@@ -1,6 +1,6 @@
 export type Device = { id:string; name:string; created:number }
 export type Policy = { hours:number; mb:number; version:number }
-export type Session = { id:string; name:string; policy:Policy; devices:Device[]; revision:number; now:number }
+export type Session = { id:string; name:string; policy:Policy; devices:Device[]; revision:number; now:number; pending?:string[] }
 export type Stored = { id:string; name:string; bytes:number; mime:string; created:number; expires:number; state:'ready'|'expired'|'missing' }
 export type Attachment = Stored | { name:string; state:'missing'; id?:undefined }
 export type Filters = { query:string; source:string; type:string; category:string }

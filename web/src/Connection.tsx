@@ -1,6 +1,7 @@
 import { useEffect,useState,type FormEvent } from 'react'
 import { api,copyText,type Notice,type Session } from './api'
 import { Brand } from './marks'
+import { drawInvitation } from './pairingQR'
 
 // The instance origin is fixed by the page URL. Never ask the user to paste a long-term key.
 export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
@@ -36,7 +37,7 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
 
 // Show each paired device once, irrespective of its number of projects or agent sessions.
 export function DeviceList({session,notice}:{session:Session;notice:Notice}) {
-  const [invitation,show]=useState<{code:string;until:number}>()
+  const [invitation,show]=useState<{id?:string;code:string;until:number}>()
   const [confirm,select]=useState('')
   const [reminders,setReminders]=useState<boolean>()
   const [origin,setOrigin]=useState('')
@@ -58,8 +59,16 @@ export function DeviceList({session,notice}:{session:Session;notice:Notice}) {
   useEffect(()=>{
     if (!invitation) return
     const timer=setTimeout(()=>show(undefined),Math.max(0,invitation.until-Date.now()))
-    return ()=>clearTimeout(timer)
+    const check=setInterval(async()=>{
+      if (!invitation.id) return
+      try {
+        const {pending}=await api<Session>('session')
+        if (pending && !pending.includes(invitation.id)) show(current=>current===invitation?undefined:current)
+      } catch { /* The expiry timer remains authoritative offline. */ }
+    },4000)
+    return ()=>{ clearTimeout(timer); clearInterval(check) }
   },[invitation])
+  // Issue a fresh invitation or revoke the selected device.
   async function change(id?:string) {
     setBusy(true)
     setError('')
@@ -89,6 +98,12 @@ export function DeviceList({session,notice}:{session:Session;notice:Notice}) {
     <p>撤销后，该设备及其所有会话需要重新配对。已下载的副本仍保留在设备上。</p>
     {invitation && <div className="lc-note">
       <h3>一次性配对码 · 5 分钟内有效</h3>
+      {(origin||!window.littlecase) && <>
+        <canvas className="lc-qr" aria-label="配对二维码" ref={canvas=>{
+          if (canvas) drawInvitation(canvas,origin||location.origin,invitation.code)
+        }}/>
+        <p>在 iPhone 的连接页选择「扫码添加」。请勿分享二维码或配对码。</p>
+      </>}
       <code>{invitation.code}</code>
       <button className="lc-plain" onClick={()=>copyText(invitation.code,notice)}>复制</button>
     </div>}

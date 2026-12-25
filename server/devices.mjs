@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { atomic, changed } from './data.mjs'
+import { atomic, audit, changed } from './data.mjs'
 import { digest, label, requireThat, secret, shape } from './input.mjs'
 
 const lease = 90 * 86400000
@@ -7,12 +7,26 @@ const cookie = '__Host-littlecase'
 const renewWindow = 30 * 86400000
 
 // Use a short-lived single-use grant. The raw code is returned only to its issuer.
-export function invite(db, issuer = null) {
+export function invite(db, issuer = null, actor='服务终端') {
   const code = randomBytes(16).toString('hex')
   const until = Date.now() + 5 * 60000
-  db.prepare('DELETE FROM invitations WHERE until <= ?').run(Date.now())
-  db.prepare('INSERT INTO invitations VALUES (?,?,?)').run(digest(code), issuer, until)
-  return { code, until }
+  return atomic(db,()=>{
+    if (issuer) {
+      const device=db.prepare(`SELECT name FROM devices WHERE id=? AND revoked IS NULL
+        AND EXISTS(SELECT 1 FROM credentials WHERE device=? AND kind!='tool' AND until>?)`).get(issuer,issuer,Date.now())
+      requireThat(device,'设备连接已失效',401)
+      actor=device.name
+    }
+    db.prepare('DELETE FROM invitations WHERE until <= ?').run(Date.now())
+    db.prepare('INSERT INTO invitations VALUES (?,?,?)').run(digest(code), issuer, until)
+    audit(db,'access','生成一次性配对码','5 分钟内有效，只能使用一次。',actor)
+    return { code, until, id:invitationId(digest(code)) }
+  })
+}
+
+// A management reference cannot be redeemed as a pairing code.
+export function invitationId(fingerprint) {
+  return digest('invitation:'+fingerprint)
 }
 
 // Avoid persistent browser credentials accessible from page scripts.
@@ -27,8 +41,8 @@ export function pair(db, res, body) {
   const device = { id: randomUUID(), name: label(name,60), created: Date.now() }
   requireThat(typeof code === 'string' && /^[0-9a-f]{32}$/i.test(code), '配对码无效或已过期',403)
   const credentials = atomic(db, () => {
-    const result = db.prepare('DELETE FROM invitations WHERE digest=? AND until>?').run(digest(code.toLowerCase()),Date.now())
-    requireThat(result.changes === 1,'配对码无效或已过期',403)
+    const result = db.prepare('DELETE FROM invitations WHERE digest=? AND until>? RETURNING issuer').get(digest(code.toLowerCase()),Date.now())
+    requireThat(result,'配对码无效或已过期',403)
     db.prepare('INSERT INTO devices VALUES (?,?,?,NULL)').run(device.id,device.name,device.created)
     const values = {}
     for (const role of (kind === 'native' ? ['owner','tool'] : [kind === 'web' ? 'web' : 'owner'])) {
@@ -37,6 +51,8 @@ export function pair(db, res, body) {
       values[role] = raw
     }
     changed(db,'devices')
+    const source=result.issuer ? db.prepare('SELECT name FROM devices WHERE id=?').get(result.issuer).name : '服务管理端'
+    audit(db,'access','设备配对成功',device.name+' 已获授权。',source)
     return values
   })
   if (kind === 'web') {
@@ -78,22 +94,24 @@ export function devices(db) {
 }
 
 // Propagate revocation to every client sharing this device and its unused invitations.
-export function revoke(db, id) {
+export function revoke(db, id, actor='管理页') {
   atomic(db, () => {
-    const result = db.prepare('UPDATE devices SET revoked=? WHERE id=? AND revoked IS NULL').run(Date.now(),id)
-    requireThat(result.changes,'该设备已断开',404)
+    const result = db.prepare('UPDATE devices SET revoked=? WHERE id=? AND revoked IS NULL RETURNING name').get(Date.now(),id)
+    requireThat(result,'该设备已断开',404)
     db.prepare('DELETE FROM invitations WHERE issuer=?').run(id)
     db.prepare('DELETE FROM notifications WHERE device=?').run(id)
     db.prepare('DELETE FROM credentials WHERE device=?').run(id)
+    audit(db,'access','撤销设备授权',result.name+' 的所有授权及待用配对码已失效。',actor)
     changed(db,'devices')
   })
 }
 
 // Once restored, a backup cannot bring old sessions or outstanding invites back to life.
-export function clearConnections(db) {
+export function clearConnections(db,actor) {
   atomic(db, () => {
     db.exec('DELETE FROM credentials; DELETE FROM invitations; DELETE FROM notifications')
     db.prepare('UPDATE devices SET revoked=? WHERE revoked IS NULL').run(Date.now())
+    if(actor) audit(db,'access','撤销全部授权','全部设备、工具、推送绑定和待用配对码已失效。',actor)
     changed(db,'devices')
   })
 }

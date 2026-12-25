@@ -60,6 +60,10 @@ export function openStore(path, initial) {
       PRAGMA user_version=2;
     `))
     if (db.prepare('PRAGMA user_version').get().user_version !== 2) throw new Error('数据库版本不兼容')
+    db.exec(`CREATE TABLE IF NOT EXISTS management_events(
+      id INTEGER PRIMARY KEY, at INTEGER NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,
+      detail TEXT NOT NULL, actor TEXT NOT NULL, result TEXT NOT NULL
+    ) STRICT`)
     return { db, ...paths }
   } catch (error) {
     db.close()
@@ -113,4 +117,10 @@ export function changed(db, action, id = null) {
 // Get the current policy. Existing files retain the original policy version.
 export function policy(db) {
   return db.prepare('SELECT * FROM policies ORDER BY version DESC LIMIT 1').get()
+}
+
+// Only call with operation summaries. Never store requests, credentials or exception texts.
+export function audit(db,kind,title,detail,actor='管理页',result='成功') {
+  db.prepare('INSERT INTO management_events(at,kind,title,detail,actor,result) VALUES (?,?,?,?,?,?)')
+    .run(Date.now(),kind,title,detail,actor,result)
 }

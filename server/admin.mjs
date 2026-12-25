@@ -24,7 +24,7 @@ function run() {
       if (!process.stdout.isTTY) throw new Error('请在交互终端生成配对码')
       process.stdout.write('一次性配对码，5 分钟内有效\n'+invite(db).code+'\n')
     } else if (command==='reset-connections' && a==='--revoke-all') {
-      clearConnections(db)
+      clearConnections(db,'服务终端')
       console.log('设备和配对码已全部撤销。请使用 pair 重新接入。')
     } else if (command==='cleanup') {
       lock = exclusive(store.root)

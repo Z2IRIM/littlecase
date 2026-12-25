@@ -99,9 +99,9 @@ function routes(store,origin,live,agents,push) {
       }
       if (verb==='POST /query') return list(db,body)
       if (verb==='POST /texts') return sendText(db,actor,body)
-      if (verb==='PUT /file-policy') return updatePolicy(db,body)
+      if (verb==='PUT /file-policy') return updatePolicy(db,body,actor.name)
       if (method==='DELETE' && path.startsWith('/api/devices/')) {
-        revoke(db,key(path.slice(13)))
+        revoke(db,key(path.slice(13)),actor.name)
         return { disconnected:true }
       }
       if (agents && path.startsWith('/api/requests/')) return agents.owner(store,actor,verb,body)

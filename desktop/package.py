@@ -60,6 +60,7 @@ def bundle(output, mac):
         raise SystemExit("Build the web client first")
     for name in files:
         output.write(ROOT / name, app + name)
+    output.write(ROOT/"node_modules/qr/LICENSE-MIT", app+"licenses/qr.txt")
 
 
 def main():

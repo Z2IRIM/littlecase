@@ -15,6 +15,8 @@ body {margin:0}
 #root .lc-dialog::backdrop {background:light-dark(#19274438,#0008)}
 #root .lc-dialog input[type=password] {display:block;font-weight:400;border:1px solid var(--edge);background:var(--paper);border-radius:9px;padding:10px 12px;margin-top:6px;width:100%}
 #root .lc-dialog-body .lc-line {flex-wrap:wrap}
+#root .lc-dialog {max-height:calc(100dvh - 28px);overflow:auto}
+#root .lc-qr {display:block;width:min(196px,100%);margin:12px auto;image-rendering:pixelated}
 #root .device-row {padding:7px 0;border-bottom:1px solid var(--rule);margin-bottom:10px}
 #root .device-row button {font-size:13px;color:var(--bad);margin:0;white-space:nowrap}
 #root .connect-page {min-height:100dvh;display:grid;place-items:center;padding:20px 0;background:var(--soft)}

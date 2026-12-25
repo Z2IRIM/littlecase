@@ -3,6 +3,7 @@
 G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
 - [私有服务运行、配对、存储和恢复](../service/operations.md)
+- [VPS 私有管理、设备授权、目录切换与审计](../service/console.md)，含[0.2.0 部署验证和回滚](../planning/console-release.md)
 - [MCP、Codex 插件和交互回执](../service/agents.md)
 - [Windows 与 macOS 安装、构建和系统接口](../frontend/desktop.md)
 - [iOS 应用、分享扩展、小组件和推送](../frontend/ios.md)，含[真机 IPA 打包与 SideKite 签名](../frontend/ios.md#用-sidekite-签名真机包)

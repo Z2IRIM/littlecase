@@ -64,6 +64,7 @@ def plists(folder):
         rights["aps-environment"] = "$(LC_PUSH_ENV)"
         values.update(UILaunchScreen={},LSRequiresIPhoneOS=True,
                       NSLocalNetworkUsageDescription="访问你指定的 LittleCase 私有服务。",
+                      NSCameraUsageDescription="扫描 LittleCase 配对二维码，填入服务地址和一次性配对码。",
                       CFBundleURLTypes=[dict(CFBundleURLSchemes=["littlecase"],CFBundleTypeRole="Viewer")],
                       UISupportedInterfaceOrientations=["UIInterfaceOrientationPortrait",
                                                         "UIInterfaceOrientationLandscapeLeft","UIInterfaceOrientationLandscapeRight"])
@@ -139,7 +140,7 @@ def main():
     targets = [target(t,f,files,products,assets) for t,f in TARGETS.items()]
     settings = dict(SDKROOT="iphoneos",SUPPORTED_PLATFORMS="iphoneos iphonesimulator",IPHONEOS_DEPLOYMENT_TARGET="17.0",
                     TARGETED_DEVICE_FAMILY="1",SWIFT_VERSION="5.0",CLANG_ENABLE_MODULES="YES",
-                    LC_IDENTIFIER="org.littlecase.mobile",MARKETING_VERSION="0.1.0",CURRENT_PROJECT_VERSION="1")
+                    LC_IDENTIFIER="org.littlecase.mobile",MARKETING_VERSION="0.2.0",CURRENT_PROJECT_VERSION="2")
     root = obj("root","PBXProject",mainGroup=group,productRefGroup=products_group,projectDirPath="",projectRoot="",
                buildConfigurationList=configs("Project",settings),compatibilityVersion="Xcode 14.0",
                developmentRegion="zh_CN",knownRegions=["zh_CN","Base"],targets=targets)

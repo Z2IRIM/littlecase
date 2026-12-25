@@ -35,6 +35,8 @@
 	<true/>
 	<key>LittleCaseKeychainGroup</key>
 	<string>$(AppIdentifierPrefix)$(LC_IDENTIFIER)</string>
+	<key>NSCameraUsageDescription</key>
+	<string>扫描 LittleCase 配对二维码，填入服务地址和一次性配对码。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>访问你指定的 LittleCase 私有服务。</string>
 	<key>UILaunchScreen</key>

@@ -1,5 +1,11 @@
 # iPhone 应用和扩展
 
+## 扫码添加
+
+0.2.0 的[连接和设置页](../../ios/App/Settings.swift)支持「扫码添加」及手动连接。在管理页或已授权设备生成邀请，然后在待接入的 iPhone 内扫码，核对显示的 HTTPS 地址和设备名称后点击「连接」。系统相机没有专属跳转链接。拒绝相机权限或无法识别时仍可手填。
+
+[扫码与发码](../../ios/App/PairingCamera.swift)使用 [AVFoundation 元数据输出](https://developer.apple.com/documentation/avfoundation/avcapturemetadataoutput)只读取二维码，内存中解析配对格式，Core Image 本地绘制。相机说明和相机访问仅在主应用中使用。扫码不会直接发起请求，修改扫码所得地址会清空对应配对码。邀请失效或被兑换后收起，网络中断时仍按到期时间隐藏。旧版 IPA 没有扫码功能。[本次验证范围](../planning/console-release.md)单独记录。
+
 ## 构建
 
 - 使用 Mac 打开 [LittleCase.xcodeproj](../../ios/LittleCase.xcodeproj/project.pbxproj)。SwiftUI 应用目标为 iOS 17 及以上，面向 iPhone，使用系统框架。主应用内嵌分享扩展 LittleCaseShare 和主屏幕小组件 LittleCaseRecent。
@@ -28,7 +34,7 @@ xcrun simctl launch booted org.littlecase.mobile
 
 ### 用 SideKite 签名真机包
 
-在 Mac 仓库根目录执行 `python3 scripts/package-ios.py`，可在 `release` 得到 `LittleCase-0.1.0-iPhone-resign.ipa`。[打包脚本](../../scripts/package-ios.py)构建 iPhoneOS arm64 Release，先处理扩展再处理主应用，并在解包后复核三个目标。包中只有用于传递权限声明的本地临时签名，不含开发者证书私钥和设备描述文件。安装前必须重新签名。该命令不会登记设备、创建证书或上传应用。
+在 Mac 仓库根目录执行 `python3 scripts/package-ios.py`，构建成功后在 `release` 得到与工程版本一致的 `LittleCase-<版本>-iPhone-resign.ipa`。[打包脚本](../../scripts/package-ios.py)构建 iPhoneOS arm64 Release，先处理扩展再处理主应用，并在解包后复核三个目标。包中只有用于传递权限声明的本地临时签名，不含开发者证书私钥和设备描述文件。安装前必须重新签名。该命令不会登记设备、创建证书或上传应用。
 
 1. 将 IPA 导入 [SideKite](https://sidekite.zhosix.com/faq/)。选择能为目标 iPhone 签名并支持推送的开发者团队。保留分享扩展和小组件，三个目标均需有效签名和匹配的描述文件。建议保留原标识 `org.littlecase.mobile`、`org.littlecase.mobile.Share` 和 `org.littlecase.mobile.Widget`。如果主标识有变，扩展也必须使用相应的新前缀。
 2. 重签工具需要将 `LCRESIGN00` 占位前缀替换为真实签名的 App ID 前缀。三个目标的 [Keychain Access Groups](https://developer.apple.com/documentation/xcode/configuring-keychain-sharing) 都要包含“App ID 前缀 + 点 + 最终主应用标识”。扩展若仅有各自的访问组，将无法复用主应用的配对。换团队或更改主标识后，原凭据可能无法继续访问。
@@ -39,7 +45,7 @@ xcrun simctl launch booted org.littlecase.mobile
 
 ## 使用
 
-1. 按[服务手册](../service/operations.md)准备系统信任的 HTTPS 地址和一次性配对码。手机须能直接访问该站点。首次连接在应用中输入地址、名称和码。
+1. 按[服务手册](../service/operations.md)准备系统信任的 HTTPS 地址和一次性配对码。手机须能直接访问该站点。首次连接时扫码或手动输入地址和码，核对地址及设备名称后连接。
 2. 顶部发送文件或文字。打开条目查看正文、表单和交付附件。文件下载完成后可预览受支持的类型，或从分享菜单存入“文件”。新消息不会自动覆盖剪贴板。通过筛选限定来源和类型，再按关键词或分类缩小范围。
 3. 系统分享菜单选择 LittleCase，点击发送。分享扩展在明确提交后才开始传输。批量分享失败可从未完成项重试，取消不会删除已经成功的条目。
 4. 打开设置可调整文件策略、管理设备、选择是否提醒。点击通知后始终用服务端最新数据加载条目。若系统拒绝通知、推送失败或手机离线，回前台后刷新核对。

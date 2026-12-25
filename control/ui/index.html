@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>LittleCase 服务管理</title>
+<link rel="stylesheet" href="./console.css">
+<script type="module" src="./index.js"></script>
+</head>
+<body>
+<div id="lc-private-console" lang="zh-CN">
+  <div class="product">
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" width="31" height="31" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="var(--logo)"/>
+          <path d="M9 10.3 21.2 7a2 2 0 0 1 2.4 1.4L26 18 10 21Z" fill="var(--white)" opacity=".5"/>
+          <rect x="9" y="11" width="18" height="14" rx="2.5" fill="var(--white)" opacity=".83"/>
+          <path d="M6.6 17.5h6.6l2.3 3.6h5l2.3-3.6h6.6v7.3a3 3 0 0 1-3 3H9.6a3 3 0 0 1-3-3Z" fill="var(--white)" stroke="var(--logo)" stroke-width="1.5"/>
+        </svg>
+        LittleCase <span data-ui="place">服务管理</span>
+      </div>
+      <div class="identity">
+        <span class="domain"></span>
+        <span data-ui="identity" class="safe">正在连接…</span>
+      </div>
+    </header>
+    <div class="shell" data-ui="shell">
+    <aside data-ui="side">
+      <nav aria-label="管理导航" data-ui="nav"></nav>
+      <div class="side-info"><span data-ui="service-state"></span><span>LittleCase 0.2.0</span></div>
+    </aside>
+    <main>
+    <div data-ui="status" class="status" role="status" aria-live="polite" hidden></div>
+    <div data-ui="page" class="panel">正在读取服务状态…</div>
+    <section data-ui="access" class="access" hidden>
+    <div class="titlebar">
+      <h2 data-ui="title">设备授权</h2>
+      <button class="primary" data-do="issue" data-ui="issue"></button>
+    </div>
+    <div class="tabs" data-ui="tabs" aria-label="授权分类">
+      <button data-do="active">已授权 <span data-ui="liveN"></span></button>
+      <button data-do="pending">待使用配对码 <span data-ui="codeN"></span></button>
+      <button data-do="past">已失效 <span data-ui="pastN"></span></button>
+    </div>
+    <div class="workspace" data-ui="layout">
+      <section class="rail" aria-label="列表" data-ui="items"></section>
+      <section class="details" aria-label="详情" data-ui="details"></section>
+    </div>
+    <footer data-ui="footer">
+      <span>撤销授权不会删除收件箱内容或已下载的副本。</span>
+      <button data-do="all" class="danger">撤销全部授权</button>
+    </footer>
+    </section>
+    </main>
+    </div>
+    <div role="dialog" aria-modal="true" aria-labelledby="lc-console-confirm-title" class="confirm" data-ui="confirm" hidden>
+      <div class="confirm-box">
+        <h3 id="lc-console-confirm-title" data-ui="confirm-title"></h3>
+        <p data-ui="impact"></p>
+        <div data-ui="job-info"></div>
+        <div class="actions"><button class="quiet" data-do="cancel">取消</button><button class="destructive" data-do="approve" data-ui="approve">确认撤销</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
