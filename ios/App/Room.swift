@@ -2,28 +2,18 @@ import SwiftUI
 
 struct RoomView: View {
     @EnvironmentObject private var inbox: Inbox
-    @State private var devices = false
     @State private var nearBottom = true
     @State private var unseen = false
     @State private var fetching = false
     @State private var jump = 0
     @FocusState private var writing: Bool
+    @State private var picking = false
+    @State private var choice: RoomComposer.Choice?
+    @State private var refit = 0
+    let active: Bool
 
     var body: some View {
         VStack(spacing:0) {
-            HStack {
-                Text("room").font(.system(size:36,weight:.bold)).tracking(-1.4)
-                Spacer()
-                Button { devices = true } label: {
-                    HStack(spacing:6) {
-                        Circle().fill(inbox.error.isEmpty && inbox.session != nil ? Color.mint : Color.orange)
-                            .frame(width:7,height:7)
-                        Text("\(inbox.session?.devices.count ?? 0) 台设备")
-                        Image(systemName:"chevron.right").font(.caption2)
-                    }.foregroundStyle(RoomStyle.caption).font(.subheadline).frame(minHeight:44)
-                }.buttonStyle(.plain).accessibilityLabel("已配对设备")
-                    .accessibilityValue("\(inbox.session?.devices.count ?? 0) 台")
-            }.padding(.horizontal,21).padding(.top,7)
             if !inbox.error.isEmpty {
                 HStack {
                     Text(inbox.error).foregroundStyle(.red)
@@ -32,9 +22,23 @@ struct RoomView: View {
                 }.font(.caption).padding(.horizontal,18)
             }
             thread
+            VStack(spacing:6) {
+                if unseen {
+                    Button { jump += 1 } label: {
+                        Label("新消息",systemImage:"arrow.down").font(.footnote.bold()).padding(10)
+                    }.roomGlass()
+                }
+                RoomComposer(writing:$writing,sent:{ jump += 1 },picking:$picking,choice:$choice)
+            }.padding(.horizontal,15).padding(.top,5).padding(.bottom,8)
         }
+        .overlayPreferenceValue(AttachmentAnchor.self) { anchor in
+            if let anchor, picking {
+                AttachmentWindow(picking:$picking,choice:$choice,anchor:anchor)
+            }
+        }
+        .animation(.snappy(duration:0.2),value:picking)
+        .onChange(of:active) { _,value in if !value { picking = false; writing = false } }
         .roomBackground()
-        .sheet(isPresented:$devices) { DeviceSettings(startInviting:false) }
     }
 
     private var thread: some View {
@@ -55,7 +59,7 @@ struct RoomView: View {
                     let current = inbox.room
                     ForEach(Array(current.enumerated()),id:\.element.id) { index, item in
                         let previous = index > 0 ? current[index-1] : nil
-                        RoomMessage(entry:item,previous:previous)
+                        RoomMessage(entry:item,previous:previous) { if nearBottom { refit += 1 } }
                             .id(item.id)
                     }
                     Color.clear.frame(height:12).id("latest")
@@ -74,16 +78,7 @@ struct RoomView: View {
                     }
                 }
             }
-            .safeAreaInset(edge:.bottom,spacing:0) {
-                VStack(spacing:6) {
-                    if unseen {
-                        Button { jump += 1 } label: {
-                            Label("新消息",systemImage:"arrow.down").font(.footnote.bold()).padding(10)
-                        }.roomGlass()
-                    }
-                    RoomComposer(writing:$writing) { jump += 1 }
-                }.padding(.horizontal,15).padding(.bottom,8)
-            }
+            .onChange(of:refit) { _,_ in reader.scrollTo("latest",anchor:.bottom) }
             .onChange(of:inbox.room.last?.id,initial:true) { old,id in
                 guard id != nil else { return }
                 if old == nil || nearBottom { reader.scrollTo("latest",anchor:.bottom) }
@@ -105,6 +100,7 @@ private struct RoomMessage: View {
     @AppStorage("lc.accent") var accent = "海松"
     let entry: Entry
     let previous: Entry?
+    let imageWillResize: () -> Void
 
     private var mine: Bool { inbox.authoredHere(entry) }
     private var agent: Bool { entry.category == "agents" }
@@ -132,8 +128,7 @@ private struct RoomMessage: View {
                             Text(entry.date,style:.time)
                         }.font(.caption).foregroundStyle(RoomStyle.caption)
                     }
-                    Button { open() } label: { content }
-                        .buttonStyle(.plain)
+                    message
                         .contextMenu {
                             Button { inbox.path = [entry.id] } label: { Label("查看详情",systemImage:"info.circle") }
                             if entry.type == "text" {
@@ -147,35 +142,47 @@ private struct RoomMessage: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if let file = entry.file {
-            if file.isPicture && file.available {
-                PictureSample(file:file,compact:false)
-            } else {
-                HStack(spacing:10) {
-                    FileBadge(file:file)
-                    VStack(alignment:.leading,spacing:4) {
-                        Text(file.name).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        Text(file.availability).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength:0)
-                    Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.secondary)
-                }.frame(maxWidth:220).padding(13).background(RoomStyle.tile,in:bubble)
-            }
+    @ViewBuilder private var message: some View {
+        if let file = entry.file, !(file.isPicture && file.available) {
+            HStack(spacing:3) {
+                Button { open() } label: {
+                    HStack(spacing:10) {
+                        FileBadge(file:file).background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:12))
+                        VStack(alignment:.leading,spacing:4) {
+                            Text(file.name).font(.subheadline.weight(.semibold)).lineLimit(2).truncationMode(.middle)
+                            Text(file.availability).font(.caption).opacity(0.85)
+                        }
+                        Spacer(minLength:0)
+                    }.padding(.leading,12).padding(.vertical,12).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+                DownloadButton(file:file,entry:entry,mine:mine)
+            }.padding(.trailing,5).frame(maxWidth:247)
+                .foregroundStyle(mine ? RoomStyle.onTint : Color.primary)
+                .background(mine ? RoomStyle.tint(accent) : RoomStyle.tile,in:bubble)
         } else {
-            VStack(alignment:.leading,spacing:5) {
-                if agent { Label(entry.kind,systemImage:entry.symbol).font(.caption.bold()).foregroundStyle(.secondary) }
-                Text(entry.type == "text" ? (entry.summary ?? entry.title) : entry.title)
-                    .font(.system(size:CGFloat(fontSize))).lineSpacing(3).multilineTextAlignment(.leading)
-                if entry.type == "text", (entry.summary?.unicodeScalars.count ?? 0) >= 120 {
-                    Text("查看全文").font(.caption)
+            Button { open() } label: {
+                if let file = entry.file {
+                    PictureSample(file:file,compact:false,willResize:imageWillResize)
+                } else {
+                    textBubble
                 }
-                if agent, let note = entry.summary { Text(note).font(.footnote).lineLimit(3).foregroundStyle(.secondary) }
-            }
-            .padding(.vertical,11).padding(.horizontal,15)
-            .foregroundStyle(mine ? RoomStyle.onTint : Color.primary)
-            .background(mine ? RoomStyle.tint(accent) : RoomStyle.tile,in:bubble)
+            }.buttonStyle(.plain)
         }
+    }
+
+    private var textBubble: some View {
+        VStack(alignment:.leading,spacing:5) {
+            if agent { Label(entry.kind,systemImage:entry.symbol).font(.caption.bold()).foregroundStyle(.secondary) }
+            Text(entry.type == "text" ? (entry.summary ?? entry.title) : entry.title)
+                .font(.system(size:CGFloat(fontSize))).lineSpacing(3).multilineTextAlignment(.leading)
+            if entry.type == "text", (entry.summary?.unicodeScalars.count ?? 0) >= 120 {
+                Text("查看全文").font(.caption)
+            }
+            if agent, let note = entry.summary { Text(note).font(.footnote).lineLimit(3).foregroundStyle(.secondary) }
+        }
+        .padding(.vertical,11).padding(.horizontal,15)
+        .foregroundStyle(mine ? RoomStyle.onTint : Color.primary)
+        .background(mine ? RoomStyle.tint(accent) : RoomStyle.tile,in:bubble)
     }
 
     private var bubble: some Shape {
@@ -185,7 +192,7 @@ private struct RoomMessage: View {
 
     // Open an available attachment immediately. Expired entries retain their metadata.
     private func open() {
-        if let file = entry.file, file.available { inbox.preview = PreviewSelection(file:file) }
+        if let file = entry.file { inbox.preview = PreviewSelection(file:file,entry:entry) }
         else { inbox.path = [entry.id] }
     }
 

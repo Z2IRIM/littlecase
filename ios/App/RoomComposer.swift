@@ -26,7 +26,9 @@ struct RoomComposer: View {
     @EnvironmentObject private var inbox: Inbox
     var writing: FocusState<Bool>.Binding
     let sent: () -> Void
-    @State private var picking = false
+    @Binding var picking: Bool
+    @Binding var choice: Choice?
+    enum Choice { case photo, file }
     @State private var files = false
     @State private var photos = false
     @State private var selected: PhotosPickerItem?
@@ -55,10 +57,12 @@ struct RoomComposer: View {
             }
             if !pending.isEmpty { attachments }
             HStack(alignment:.bottom,spacing:9) {
-                Button { writing.wrappedValue = false; picking = true } label: {
-                    Image(systemName:"plus").font(.title3).frame(width:45,height:45)
+                Button { picking.toggle() } label: {
+                    Image(systemName:"plus").rotationEffect(.degrees(picking ? 45 : 0))
+                        .animation(.snappy,value:picking).font(.title3).frame(width:45,height:45)
                 }.buttonStyle(.plain).roomGlass().disabled(busy || !pending.isEmpty)
-                    .accessibilityLabel("添加附件")
+                    .accessibilityLabel(picking ? "收起附件" : "添加附件")
+                    .anchorPreference(key:AttachmentAnchor.self,value:.bounds) { $0 }
                 HStack(alignment:.bottom,spacing:4) {
                     TextField("发消息",text:$inbox.text,axis:.vertical)
                         .focused(writing).lineLimit(1...5).padding(.vertical,11).padding(.leading,15)
@@ -70,21 +74,11 @@ struct RoomComposer: View {
                                 .frame(width:36,height:36).background(RoomStyle.tint(accent),in:Circle())
                                 .frame(width:46,height:46)
                         }.disabled(busy).accessibilityLabel("发送文字")
-                    } else {
-                        Button { photos = true } label: {
-                            Image(systemName:"photo").font(.title3).frame(width:46,height:46)
-                        }.buttonStyle(.plain).disabled(busy || !pending.isEmpty).accessibilityLabel("选择照片")
                     }
                 }.frame(minHeight:46).roomGlass()
             }
         }
-        .confirmationDialog("添加附件",isPresented:$picking,titleVisibility:.visible) {
-            Button("照片") { photos = true }
-            Button("文件") { files = true }
-            Button("取消",role:.cancel) {}
-        } message: {
-            if let rule = inbox.session?.policy { Text("原件保留 \(rule.hours) 小时 · 单件上限 \(rule.mb) MB") }
-        }
+        .onChange(of:choice) { _,_ in openPicker() }
         .fileImporter(isPresented:$files,allowedContentTypes:[.item],allowsMultipleSelection:true) { result in
             switch result {
             case .success(let list): pending = list
@@ -96,6 +90,15 @@ struct RoomComposer: View {
             if let selected { await prepare(selected) }
         }
         .onDisappear { if !busy { discard() } }
+    }
+
+    // A selection closes the in-app window before the system picker is presented.
+    private func openPicker() {
+        guard let selection = choice else { return }
+        choice = nil
+        writing.wrappedValue = false
+        if selection == .photo { photos = true }
+        else { files = true }
     }
 
     private var attachments: some View {
@@ -160,5 +163,53 @@ struct RoomComposer: View {
             await inbox.refresh(force:true)
             sent()
         } catch { inbox.report(error) }
+    }
+}
+
+// The plus button supplies a live anchor, including when the keyboard or a draft changes height.
+struct AttachmentAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value:inout Anchor<CGRect>?,nextValue:()->Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
+struct AttachmentWindow: View {
+    @Binding var picking: Bool
+    @Binding var choice: RoomComposer.Choice?
+    let anchor: Anchor<CGRect>
+
+    var body: some View {
+        GeometryReader { proxy in
+            let key = proxy[anchor]
+            ZStack(alignment:.topLeading) {
+                Button { picking = false } label: {
+                    Color.clear.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityLabel("收起附件")
+                HStack(spacing:4) {
+                    option(.photo,"照片",symbol:"photo.fill.on.rectangle.fill",color:.teal)
+                    option(.file,"文件",symbol:"folder.fill",color:.blue)
+                }
+                .padding(9)
+                .background(.regularMaterial,in:RoundedRectangle(cornerRadius:25))
+                .overlay { RoundedRectangle(cornerRadius:25).strokeBorder(Color.white.opacity(0.20)) }
+                .shadow(color:.black.opacity(0.13),radius:16,y:6)
+                .position(x:key.minX+98,y:max(52,key.minY-62))
+            }
+        }.accessibilityAction(.escape) { picking = false }
+    }
+
+    // Two independent native picker actions share the same non-resizing window.
+    private func option(_ value:RoomComposer.Choice,_ label:String,symbol:String,color:Color) -> some View {
+        Button {
+            picking = false
+            choice = value
+        } label: {
+            VStack(spacing:7) {
+                Image(systemName:symbol).font(.system(size:32)).symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(color.gradient).frame(height:39)
+                Text(label).font(.subheadline.weight(.medium))
+            }.frame(width:87,height:82).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(label)
     }
 }

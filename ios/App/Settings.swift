@@ -88,7 +88,6 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
-                Text("设置").font(.largeTitle.bold()).padding(.top,10)
                 HStack(spacing:12) {
                     let name = inbox.client?.device.device.name ?? "iPhone"
                     DeviceAvatar(source:name,size:49)
@@ -97,7 +96,7 @@ struct SettingsView: View {
                         Text(inbox.session != nil && inbox.error.isEmpty ? "当前设备 · 已连接" : "当前设备")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
-                }.padding(.bottom,5)
+                }.padding(.top,12).padding(.bottom,5)
                 if !inbox.error.isEmpty { Text(inbox.error).foregroundStyle(.red).font(.caption) }
                 group("连接") {
                     row("已配对设备","desktopcomputer","\(inbox.session?.devices.count ?? 0) 台",.paired)

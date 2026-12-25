@@ -9,7 +9,6 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:0) {
-            Text("历史").font(.largeTitle.bold()).padding(.horizontal,20).padding(.vertical,10)
             search
             categories
             if !inbox.error.isEmpty {
@@ -95,8 +94,16 @@ struct HistoryView: View {
 
     // Keep the file metadata route available even for quickly previewed entries.
     private func historyRow(_ entry:Entry) -> some View {
+        HStack(spacing:5) {
+            historyContent(entry)
+            if let file = entry.file { DownloadButton(file:file,entry:entry) }
+        }
+    }
+
+    // Keep preview and direct export as separate, non-overlapping actions.
+    private func historyContent(_ entry:Entry) -> some View {
         Button {
-            if let file = entry.file, file.available { inbox.preview = PreviewSelection(file:file) }
+            if let file = entry.file { inbox.preview = PreviewSelection(file:file,entry:entry) }
             else { inbox.path = [entry.id] }
         } label: {
             HStack(spacing:12) {
@@ -108,7 +115,7 @@ struct HistoryView: View {
                         .frame(width:46,height:46).background(Color.accentColor.opacity(0.10),in:RoundedRectangle(cornerRadius:13))
                 }
                 VStack(alignment:.leading,spacing:5) {
-                    Text(entry.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(entry.title).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
                     Text(subtitle(entry)).font(.caption).foregroundStyle(RoomStyle.caption).lineLimit(2)
                 }
                 Spacer(minLength:2)

@@ -8,6 +8,8 @@ import UserNotifications
     @Published var rows: [Entry] = []
     @Published var room: [Entry] = []
     @Published var earlier: Int?
+    @Published var download: PreviewSelection?
+    @Published var exported: Set<String> = []
     @Published var preview: PreviewSelection?
     @Published var roomNotice = ""
     private var roomSerial = 0
@@ -50,6 +52,8 @@ import UserNotifications
         room = []
         earlier = nil
         roomAnchor = 0
+        download = nil
+        exported = []
         preview = nil
         roomNotice = ""
         ImageSamples.shared.removeAllObjects()

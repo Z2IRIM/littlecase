@@ -34,7 +34,7 @@ struct EntryDetail: View {
                         }
                     }
                     if let graph = entry.chart { GraphView(graph:graph) }
-                    if let file = entry.file { FileRow(file:file) }
+                    if let file = entry.file { FileRow(file:file,entry:entry) }
                     if let fields = entry.fields { interaction(entry,fields) }
                     if entry.type == "report" {
                         Text("已验证").bold()
@@ -43,7 +43,7 @@ struct EntryDetail: View {
                         Text(entry.unverified?.joined(separator:"\n").nonempty ?? "未提供")
                     }
                     if let files = entry.attachments {
-                        ForEach(files.indices,id:\.self) { index in FileRow(file:files[index]) }
+                        ForEach(files.indices,id:\.self) { index in FileRow(file:files[index],entry:entry) }
                     }
                 } else if inbox.error.isEmpty { ProgressView() }
                 if !inbox.error.isEmpty { Text(inbox.error).foregroundStyle(.red) }
@@ -183,9 +183,18 @@ struct GraphView: View {
 struct FileRow: View {
     @EnvironmentObject var inbox: Inbox
     let file: Attachment
+    let entry: Entry
+
     var body: some View {
+        HStack(spacing:6) {
+            attachment
+            DownloadButton(file:file,entry:entry)
+        }.padding(12).background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:18))
+    }
+
+    private var attachment: some View {
         Button {
-            inbox.preview = PreviewSelection(file:file)
+            inbox.preview = PreviewSelection(file:file,entry:entry)
         } label: {
             VStack(alignment:.leading,spacing:9) {
                 if file.isPicture && file.available { PictureSample(file:file,compact:false) }
@@ -196,14 +205,13 @@ struct FileRow: View {
                         Text(file.availability).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    if file.available { Text("打开").foregroundStyle(Color.accentColor) }
                 }
                 if let ms = file.expires {
                     Text("到期 "+Date(timeIntervalSince1970:ms/1000).formatted(date:.numeric,time:.standard))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .padding(12).background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:18))
+            .contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(!file.available)
     }
 }

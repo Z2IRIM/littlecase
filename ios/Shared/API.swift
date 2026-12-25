@@ -1,11 +1,74 @@
 import Foundation
 
-private final class DirectOnly: NSObject, URLSessionTaskDelegate {
+private class DirectOnly: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     // Never redirect a credential or share payload to another endpoint.
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
         completionHandler(nil)
     }
+}
+
+// Use the download delegate for real byte counts and keep large files out of memory.
+private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let progress: @Sendable (Int64) -> Void
+    private let startLock = NSLock()
+    private var task: URLSessionDownloadTask?
+    private var completion: CheckedContinuation<(URL,URLResponse),Error>?
+    // Only the serial URLSession delegate queue accesses the staged result.
+    private var staged: Result<URL,Error>?
+
+    init(progress: @escaping @Sendable (Int64) -> Void) { self.progress = progress }
+
+    // Serialize registration with cancellation, including a cancellation before resume.
+    func run(_ request:URLRequest) async throws -> (URL,URLResponse) {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                startLock.lock()
+                defer { startLock.unlock() }
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing:CancellationError())
+                    return
+                }
+                let session = URLSession(configuration:.ephemeral,delegate:self,delegateQueue:nil)
+                completion = continuation
+                task = session.downloadTask(with:request)
+                task?.resume()
+                session.finishTasksAndInvalidate()
+            }
+        } onCancel: {
+            self.startLock.withLock { self.task?.cancel() }
+        }
+    }
+
+    // Report bytes as they arrive, independently of the server's Content-Length header.
+    func urlSession(_ session:URLSession,downloadTask:URLSessionDownloadTask,didWriteData bytesWritten:Int64,
+                    totalBytesWritten:Int64,totalBytesExpectedToWrite:Int64) {
+        progress(totalBytesWritten)
+    }
+
+    // Foundation removes the downloaded file as soon as this callback returns.
+    func urlSession(_ session:URLSession,downloadTask:URLSessionDownloadTask,didFinishDownloadingTo location:URL) {
+        staged = Result {
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.moveItem(at:location,to:dst)
+            return dst
+        }
+    }
+
+    // Only the terminal callback completes the continuation, even after a late cancellation.
+    func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?) {
+        defer { completion = nil; startLock.withLock { self.task = nil } }
+        guard error == nil, let response = task.response, let staged else {
+            if case .success(let url) = staged { try? FileManager.default.removeItem(at:url) }
+            completion?.resume(throwing:error ?? URLError(.badServerResponse))
+            return
+        }
+        completion?.resume(with:staged.map { ($0,response) })
+    }
+}
+
+struct OriginalUnavailable: LocalizedError {
+    var errorDescription: String? { "原件已过期或不可用" }
 }
 
 struct API {
@@ -108,18 +171,31 @@ struct API {
     }
 
     // Save only completed downloads; file names are never trusted as paths.
-    func save(_ file: Attachment) async throws -> URL {
+    func save(_ file: Attachment, progress:(@Sendable (Int64) -> Void)? = nil) async throws -> URL {
         guard let id = file.id, UUID(uuidString:id) != nil, file.state == "ready",
+              (file.expires ?? .infinity) > Date().timeIntervalSince1970 * 1000,
               !file.name.isEmpty, ![".",".."].contains(file.name), !file.name.contains("/"),
               !file.name.contains("\\") else { throw Message("文件不可用") }
-        let (tmp,response) = try await Self.network.download(for:request("files/"+id+"/content"))
+        let route = request("files/"+id+"/content")
+        let (tmp,response): (URL,URLResponse)
+        if let progress {
+            (tmp,response) = try await OriginalRequest(progress:progress).run(route)
+        } else {
+            // Visible thumbnails share the session's connection pool.
+            (tmp,response) = try await Self.network.download(for:route)
+        }
+        defer { try? FileManager.default.removeItem(at:tmp) }
+        try Task.checkCancellation()
+        if (response as? HTTPURLResponse)?.statusCode == 410 { throw OriginalUnavailable() }
         try check(response)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Message("下载未完成") }
         let attributes = try FileManager.default.attributesOfItem(atPath:tmp.path)
         guard let size = attributes[.size] as? NSNumber, size.int64Value == file.bytes else { throw Message("下载未完成") }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let output = dir.appendingPathComponent(file.name)
-        try FileManager.default.moveItem(at:tmp,to:output)
+        do { try FileManager.default.moveItem(at:tmp,to:output) }
+        catch { try? FileManager.default.removeItem(at:dir); throw error }
         return output
     }
 }
