@@ -1,172 +1,139 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
+// Each tab keeps its filters, draft and scroll position. Deep links use one shared detail route.
 struct Home: View {
-    @EnvironmentObject var inbox: Inbox
-    @State private var filtering = false
-    @State private var importing = false
-    @State private var sheet: Screen?
-    @FocusState private var editing: Bool
-    private let tabs = [("", "全部"), ("file","文件"), ("text","剪贴板"), ("agents","Agents")]
-
-    private enum Screen: String, Identifiable {
-        case compose, settings
-        var id: String { rawValue }
-    }
+    @EnvironmentObject private var inbox: Inbox
+    @AppStorage("lc.appearance") private var mode = "跟随系统"
+    @AppStorage("lc.accent") private var accent = "海松"
+    @State private var tab = 0
 
     var body: some View {
         NavigationStack(path:$inbox.path) {
-            ScrollView {
-                LazyVStack(spacing:4) {
-                    drop
-                    filters
-                    if let info = inbox.session, info.policy.hours > 0, inbox.rows.isEmpty {
-                        ContentUnavailableView("暂无匹配内容", systemImage:"tray")
-                    }
-                    ForEach(inbox.rows) { row in
-                        Button { inbox.path = [row.id] } label: {
-                            HStack(spacing:12) {
-                                Image(systemName:row.symbol).foregroundStyle(Color.accentColor)
-                                    .frame(width:36,height:36).background(Color.accentColor.opacity(0.1), in:RoundedRectangle(cornerRadius:10))
-                                VStack(alignment:.leading,spacing:5) {
-                                    HStack {
-                                        Text(row.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                        Spacer()
-                                        Text(row.date,style:.time).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Text(subtitle(row)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                }
-                            }.padding(.horizontal,8).frame(minHeight:64)
-                        }.buttonStyle(.plain)
-                    }
-                    if inbox.next != nil { Button("加载更多") { Task { await inbox.search(more:true) } }.padding() }
-                }.padding(.horizontal,14)
+            TabView(selection:$tab) {
+                RoomView()
+                    .tabItem { Label("room",systemImage:"ellipsis.message") }.tag(0)
+                HistoryView()
+                    .tabItem { Label("历史",systemImage:"clock.arrow.circlepath") }.tag(1)
+                SettingsView()
+                    .tabItem { Label("设置",systemImage:"gearshape") }.tag(2)
             }
-            .scrollDismissesKeyboard(.interactively)
-            .background(Color(uiColor:.systemGroupedBackground))
-            .navigationTitle("收件箱")
-            .toolbar {
-                ToolbarItem(placement:.principal) { Label("LittleCase",systemImage:"tray.fill").font(.headline) }
-                ToolbarItem(placement:.topBarTrailing) {
-                    Button { sheet = .settings } label: { Label("文件和设备设置",systemImage:"slider.horizontal.3") }
-                }
-            }
-            .refreshable { await inbox.refresh(force:true) }
-            .navigationDestination(for:String.self) { id in EntryDetail(id:id) }
-        }
-        .task(id:[inbox.query,inbox.category,inbox.source,inbox.type]) {
-            try? await Task.sleep(for:.milliseconds(180))
-            if !Task.isCancelled { await inbox.search() }
-        }
-        .sheet(item:$sheet) { screen in
-            if screen == .compose { Composer() } else { SettingsView() }
-        }
-        .fileImporter(isPresented:$importing,allowedContentTypes:[.item],allowsMultipleSelection:true) { result in
-            switch result {
-            case .success(let urls): Task { await inbox.upload(urls) }
-            case .failure(let error): inbox.report(error)
+            .toolbar(.hidden,for:.navigationBar)
+            .navigationDestination(for:String.self) { id in
+                EntryDetail(id:id).toolbar(.visible,for:.navigationBar)
             }
         }
-    }
-
-    // Present the file's own availability, independent of the currently active rule.
-    private func subtitle(_ row: Entry) -> String {
-        if let file = row.file { return row.source+" · "+(file.state == "ready" ? file.size : "文件不可用") }
-        let status = ["submitted":" · 已提交","received":" · 已送达","cancelled":" · 已撤销"][row.status ?? ""] ?? ""
-        return row.source+" · "+row.kind+status
-    }
-
-    private var drop: some View {
-        VStack(spacing:9) {
-            HStack {
-                Button { importing = true } label: { Label("发文件",systemImage:"square.and.arrow.up").frame(maxWidth:.infinity,minHeight:32) }
-                    .buttonStyle(.borderedProminent)
-                Button { sheet = .compose } label: { Label("发文字",systemImage:"text.cursor").frame(maxWidth:.infinity,minHeight:32) }
-                    .buttonStyle(.bordered)
-            }
-            if let policy = inbox.session?.policy {
-                Text("保留 \(policy.hours) 小时 · 单件上限 \(policy.mb) MB").font(.caption).foregroundStyle(.secondary)
-            }
-            if !inbox.status.isEmpty { Text(inbox.status).font(.caption) }
-            if !inbox.error.isEmpty { Text(inbox.error).font(.caption).foregroundStyle(.red) }
-        }.padding(12).background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:14))
-    }
-
-    private var filters: some View {
-        VStack(spacing:7) {
-            HStack {
-                Image(systemName:"magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索收件箱",text:$inbox.query).focused($editing).submitLabel(.search)
-                Button { filtering.toggle() } label: { Label("筛选",systemImage:"line.3.horizontal.decrease") }
-            }.padding(.horizontal,10).frame(minHeight:44)
-                .background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:10))
-            if filtering {
-                HStack {
-                    Picker("来源",selection:$inbox.source) {
-                        Text("全部来源").tag("")
-                        ForEach(inbox.sources,id:\.self) { Text($0).tag($0) }
-                    }
-                    Spacer()
-                    Picker("类型",selection:$inbox.type) {
-                        Text("全部类型").tag("")
-                        ForEach(Entry.types.keys.sorted(),id:\.self) { k in Text(Entry.types[k] ?? k).tag(k) }
-                    }
-                }
-            }
-            HStack(spacing:0) {
-                ForEach(tabs.indices,id:\.self) { i in
-                    let active = tabs[i].0 == inbox.category
-                    Button { editing = false; inbox.category = tabs[i].0 } label: {
-                        Text(tabs[i].1).font(.subheadline.weight(active ? .bold : .regular)).lineLimit(1)
-                            .foregroundStyle(active ? Color.accentColor : Color.secondary)
-                            .frame(minHeight:44)
-                            .overlay(alignment:.bottom) { if active { Capsule().fill(Color.accentColor).frame(height:3) } }
-                            .frame(maxWidth:.infinity).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
-                }
-            }
-            if !inbox.query.isEmpty || !inbox.source.isEmpty || !inbox.type.isEmpty {
-                HStack {
-                    Text("\(inbox.total) 条结果").foregroundStyle(.secondary)
-                    Spacer()
-                    Button("清除条件") { inbox.query = ""; inbox.source = ""; inbox.type = "" }
-                }.font(.caption)
-            }
-        }.padding(.top,10)
+        .preferredColorScheme(mode == "跟随系统" ? nil : (mode == "浅色" ? .light : .dark))
+        .tint(RoomStyle.tint(accent))
+        .roomFeedback(inbox.preview == nil ? inbox.roomNotice : "")
+        .task(id:inbox.roomNotice) {
+            guard !inbox.roomNotice.isEmpty else { return }
+            try? await Task.sleep(for:.seconds(3))
+            if !Task.isCancelled { inbox.roomNotice = "" }
+        }
+        .sheet(item:$inbox.preview) { selection in
+            PreviewSheet(file:selection.file)
+                .roomFeedback(inbox.roomNotice)
+                .tint(RoomStyle.tint(accent))
+        }
     }
 }
 
-struct Composer: View {
-    @EnvironmentObject var inbox: Inbox
-    @Environment(\.dismiss) var dismiss
-    @State private var busy = false
-    var body: some View {
-        NavigationStack {
-            VStack {
-                TextEditor(text:$inbox.text).padding(12).disabled(busy)
-                    .onChange(of:inbox.text) { _,_ in inbox.textID = UUID().uuidString.lowercased() }
-                Text(inbox.error).foregroundStyle(.red)
-            }
-            .navigationTitle("发文字").navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() } }
-                ToolbarItem(placement:.confirmationAction) {
-                    Button("发送") { Task { await submit() } }.disabled(busy || inbox.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                }
+// These tones are private to the mobile room and its history and settings tabs.
+enum RoomStyle {
+    static let tones = ["海松","钴蓝","鸢尾","岩灰"]
+    static let surface = adaptive(0xf6f8f9,0x10141a)
+    static let tile = adaptive(0xffffff,0x21272f)
+    static let onTint = adaptive(0xffffff,0x07302d)
+    static let caption = adaptive(0x556370,0xb2bdc8)
+
+    // Resolve both variants against the actual presentation, including a local scheme override.
+    static func adaptive(_ light: Int, _ dark: Int) -> Color {
+        Color(uiColor:UIColor { traits in
+            let value = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red:CGFloat((value >> 16) & 255)/255,green:CGFloat((value >> 8) & 255)/255,
+                           blue:CGFloat(value & 255)/255,alpha:1)
+        })
+    }
+
+    // Keep the room's outgoing bubbles and the system tab selection consistent.
+    static func tint(_ key: String) -> Color {
+        switch key {
+        case "钴蓝": return adaptive(0x2057cb,0x91bbff)
+        case "鸢尾": return adaptive(0x6745b5,0xbcaaff)
+        case "岩灰": return adaptive(0x374454,0xc2cfde)
+        default: return adaptive(0x00776d,0x73dfcb)
+        }
+    }
+}
+
+extension View {
+    // Keep operation feedback visible over the active navigation destination or file preview.
+    func roomFeedback(_ message:String) -> some View {
+        overlay(alignment:.top) {
+            if !message.isEmpty {
+                Text(message).font(.subheadline).lineLimit(3).foregroundStyle(.background)
+                    .padding(.vertical,10).padding(.horizontal,16).background(.primary,in:Capsule())
+                    .padding(.horizontal,14).padding(.top,6).allowsHitTesting(false)
             }
         }
     }
 
-    // Preserve failed drafts and display success only after receiving a server receipt.
-    private func submit() async {
-        guard let api = inbox.client else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            try await api.send(inbox.text,op:inbox.textID)
-            inbox.text = ""
-            dismiss()
-            await inbox.refresh(force:true)
-        } catch { inbox.report(error) }
+    // Apply the system material to controls only, leaving the tab bar's own glass intact.
+    @ViewBuilder func roomGlass() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.interactive(),in:.capsule)
+        } else {
+            self.background(.regularMaterial,in:Capsule())
+        }
+        #else
+        self.background(.regularMaterial,in:Capsule())
+        #endif
+    }
+
+    // One local wash unifies the three screens without placing a background over the tab bar.
+    func roomBackground() -> some View {
+        background {
+            ZStack {
+                RoomStyle.surface
+                RadialGradient(colors:[Color.accentColor.opacity(0.10),.clear],center:.bottomTrailing,
+                               startRadius:0,endRadius:350)
+            }.ignoresSafeArea()
+        }
+    }
+}
+
+struct DeviceAvatar: View {
+    let source: String
+    var agent = false
+    var size: CGFloat = 35
+
+    private var visual: (String, Color) {
+        let name = source.lowercased()
+        if agent { return ("sparkles",.indigo) }
+        if name.contains("mac") { return ("laptopcomputer",RoomStyle.adaptive(0x985620,0xf2bd7e)) }
+        if name.contains("ipad") { return ("ipad",.purple) }
+        if name.contains("iphone") || name.contains("手机") { return ("iphone",.accentColor) }
+        return ("desktopcomputer",RoomStyle.adaptive(0x2263a6,0x99cafa))
+    }
+
+    var body: some View {
+        Image(systemName:visual.0).font(.system(size:size * 0.48,weight:.medium))
+            .frame(width:size,height:size).foregroundStyle(visual.1)
+            .background(visual.1.opacity(0.13),in:Circle()).accessibilityHidden(true)
+    }
+}
+
+struct FileBadge: View {
+    let file: Attachment
+    var body: some View {
+        let ext = (file.name as NSString).pathExtension.uppercased()
+        let tone: Color = ext == "PDF" ? .red : .accentColor
+        ZStack {
+            RoundedRectangle(cornerRadius:12).fill(tone.opacity(0.1))
+            if ext.isEmpty || ext.count > 5 {
+                Image(systemName:"doc")
+            } else { Text(ext).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.75).padding(3) }
+        }.foregroundStyle(tone).frame(width:44,height:46)
     }
 }

@@ -13,18 +13,19 @@ struct PairDevice: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("连接收件箱") {
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    Text("连接到 room").font(.largeTitle.bold())
+                    Text("从已连接的设备获取一次性配对码。").font(.subheadline).foregroundStyle(.secondary)
                     Button { Task { await scan() } } label: {
-                        Label("扫码添加",systemImage:"qrcode.viewfinder")
-                    }.disabled(busy)
+                        Label("扫码添加",systemImage:"qrcode.viewfinder").frame(maxWidth:.infinity,minHeight:36)
+                    }.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).disabled(busy)
                     TextField("HTTPS 服务地址",text:$address).keyboardType(.URL).autocorrectionDisabled().textInputAutocapitalization(.never)
                         .onChange(of: address) { _, value in
                             if let scannedOrigin, value != scannedOrigin { self.scannedOrigin = nil; code = "" }
                         }
                     TextField("设备名称",text:$name)
                     SecureField("一次性配对码",text:$code).textContentType(.oneTimeCode)
-                }
                 if let scannedOrigin {
                     Text("将连接到 " + scannedOrigin + "，请核对地址后再连接。").font(.footnote)
                 }
@@ -39,8 +40,9 @@ struct PairDevice: View {
                             await inbox.refresh(force:true)
                         } catch { inbox.report(error) }
                     }
-                }.disabled(busy || code.isEmpty || name.isEmpty || address.isEmpty)
-            }.navigationTitle("LittleCase")
+                }.font(.headline).frame(maxWidth:.infinity,minHeight:44).disabled(busy || code.isEmpty || name.isEmpty || address.isEmpty)
+                }.textFieldStyle(.roundedBorder).padding(.horizontal,22).padding(.top,52)
+            }.roomBackground().tint(RoomStyle.tint("海松"))
                 .sheet(isPresented:$scanning) {
                     NavigationStack {
                         PairingCamera { text in
@@ -75,62 +77,173 @@ struct PairDevice: View {
 }
 
 struct SettingsView: View {
-    @EnvironmentObject var inbox: Inbox
-    @Environment(\.dismiss) var dismiss
+    @EnvironmentObject private var inbox: Inbox
+    @AppStorage("lc.appearance") private var mode = "跟随系统"
+    @State private var panel: Panel?
+    private enum Panel: String, Identifiable {
+        case appearance, paired, invite, rules, selected
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment:.leading,spacing:18) {
+                Text("设置").font(.largeTitle.bold()).padding(.top,10)
+                HStack(spacing:12) {
+                    let name = inbox.client?.device.device.name ?? "iPhone"
+                    DeviceAvatar(source:name,size:49)
+                    VStack(alignment:.leading,spacing:3) {
+                        Text(name).font(.title3.bold())
+                        Text(inbox.session != nil && inbox.error.isEmpty ? "当前设备 · 已连接" : "当前设备")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }.padding(.bottom,5)
+                if !inbox.error.isEmpty { Text(inbox.error).foregroundStyle(.red).font(.caption) }
+                group("连接") {
+                    row("已配对设备","desktopcomputer","\(inbox.session?.devices.count ?? 0) 台",.paired)
+                    Divider()
+                    row("添加设备","qrcode","生成二维码",.invite)
+                }
+                group("偏好") {
+                    row("外观","sun.max",mode,.appearance)
+                    Divider()
+                    Toggle(isOn:Binding(get:{inbox.pushEnabled},set:{ value in Task { await reminders(value) } })) {
+                        label("新内容提醒","bell")
+                    }.frame(minHeight:56)
+                    Divider()
+                    let rule = inbox.session?.policy
+                    row("文件规则","clock",rule.map { "\($0.hours) 小时 · \($0.mb) MB" } ?? "",.rules)
+                }
+                group("剪贴板") {
+                    row("Send to LittleCase","paperplane","",.selected)
+                }
+            }.padding(.horizontal,19).padding(.bottom,24)
+        }
+        .roomBackground()
+        .sheet(item:$panel) { active in
+            switch active {
+            case .appearance: AppearanceSheet()
+            case .invite, .paired: DeviceSettings(startInviting:active == .invite)
+            case .rules: FileRules()
+            case .selected:
+                VStack(alignment:.leading,spacing:16) {
+                    Text("Send to LittleCase").font(.title2.bold())
+                    Text("在消息详情中选中文字，轻点 Send to LittleCase，只发送选中的部分。")
+                    Text("在其他应用中，选中文字后轻点“分享”，选择 Send to LittleCase，再点发送。")
+                    Text("在 iOS 27 的“快捷指令”中，将“获取所选文本”的结果传给 Send to LittleCase，也可以用操作按钮运行。")
+                    Text("不会监听系统剪贴板，也不会自动覆盖其他设备的剪贴板。").font(.footnote).foregroundStyle(.secondary)
+                }.padding(24).presentationDetents([.medium,.large])
+            }
+        }
+    }
+
+    // Settings sections share a lightweight, touch-sized row treatment within this tab.
+    private func group<Content:View>(_ title:String,@ViewBuilder content:()->Content) -> some View {
+        VStack(alignment:.leading,spacing:8) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            VStack(spacing:0,content:content).padding(.horizontal,15)
+                .background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:21))
+        }
+    }
+
+    // Keep label widths independent of the chosen symbol.
+    private func label(_ title:String,_ icon:String) -> some View {
+        HStack(spacing:11) {
+            Image(systemName:icon).foregroundStyle(Color.accentColor).frame(width:24)
+            Text(title).font(.body)
+        }
+    }
+
+    // Navigate only when a real action is selected.
+    private func row(_ title:String,_ icon:String,_ value:String,_ target:Panel) -> some View {
+        Button { panel = target } label: {
+            HStack {
+                label(title,icon)
+                Spacer()
+                Text(value).font(.subheadline).foregroundStyle(.secondary)
+                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+            }.frame(minHeight:56).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    // Request OS permission only when the user enables alerts.
+    private func reminders(_ enabled: Bool) async {
+        if !enabled { await inbox.configurePush(nil); return }
+        do {
+            guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert]) else {
+                throw Message("请在系统设置中允许通知")
+            }
+            UIApplication.shared.registerForRemoteNotifications()
+        } catch { inbox.report(error) }
+    }
+}
+
+private struct AppearanceSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("lc.appearance") private var mode = "跟随系统"
+    @AppStorage("lc.accent") private var accent = "海松"
+    @AppStorage("lc.size") private var size = 15
+    @AppStorage("lc.avatars") private var avatars = true
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment:.leading,spacing:18) {
+                    Picker("外观",selection:$mode) {
+                        ForEach(["跟随系统","浅色","深色"],id:\.self) { Text($0).tag($0) }
+                    }.pickerStyle(.segmented)
+                    Text("主题色").font(.subheadline).foregroundStyle(.secondary)
+                    HStack {
+                        ForEach(RoomStyle.tones,id:\.self) { tone in
+                            Button { accent = tone } label: {
+                                Circle().fill(RoomStyle.tint(tone)).frame(width:44,height:44)
+                                    .overlay { if tone == accent { Image(systemName:"checkmark").foregroundStyle(RoomStyle.onTint).bold() } }
+                            }.frame(maxWidth:.infinity).accessibilityLabel(tone)
+                        }
+                    }
+                    Text("消息字号").font(.subheadline).foregroundStyle(.secondary)
+                    Picker("消息字号",selection:$size) {
+                        Text("小").tag(14)
+                        Text("标准").tag(15)
+                        Text("大").tag(17)
+                    }.pickerStyle(.segmented)
+                    Text("好，放在游记的第一页。").font(.system(size:CGFloat(size))).padding(14)
+                        .foregroundStyle(RoomStyle.onTint).background(RoomStyle.tint(accent),in:RoundedRectangle(cornerRadius:19))
+                        .frame(maxWidth:.infinity,alignment:.trailing)
+                    Toggle("显示设备头像",isOn:$avatars)
+                }.padding(20)
+            }
+            .navigationTitle("外观").navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("完成") { dismiss() } }
+        }.presentationDetents([.fraction(0.66),.large])
+        .preferredColorScheme(mode == "跟随系统" ? nil : (mode == "浅色" ? .light : .dark))
+    }
+}
+
+private struct FileRules: View {
+    @EnvironmentObject private var inbox: Inbox
+    @Environment(\.dismiss) private var dismiss
     @State private var hours = ""
     @State private var mb = ""
-    @State private var code = ""
-    @State private var revoking: Device?
-    @State private var qr: UIImage?
-    @State private var issuing = false
-    @State private var pendingID: String?
-    @State private var expires = Date.distantPast
-
+    @State private var saving = false
     var body: some View {
         NavigationStack {
             Form {
+                LabeledContent("保留时长（小时）") { TextField("小时",text:$hours).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+                LabeledContent("单件上限（MB）") { TextField("MB",text:$mb).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
+                Text("只对之后开始的上传生效，到期后删除原件。1 MB 为 100 万字节。").font(.caption)
                 if !inbox.error.isEmpty { Text(inbox.error).foregroundStyle(.red) }
-                Section("文件设置") {
-                    LabeledContent("保留时长（小时）") { TextField("小时",text:$hours).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-                    LabeledContent("单件上限（MB）") { TextField("MB",text:$mb).keyboardType(.numberPad).multilineTextAlignment(.trailing) }
-                    Text("只对之后开始的上传生效。1 MB 为 100 万字节。").font(.caption)
-                    Button("保存设置") { Task { await savePolicy() } }
+            }
+            .navigationTitle("文件规则").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("取消") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("保存") { Task { saving = true; await savePolicy(); saving = false } }.disabled(saving)
                 }
-                Section("设备管理") {
-                    ForEach(inbox.session?.devices ?? []) { device in
-                        HStack {
-                            Text(device.name+(device.id == inbox.session?.id ? " · 当前" : ""))
-                            Spacer()
-                            Button("撤销",role:.destructive) { revoking = device }
-                        }
-                    }
-                    Button("添加设备") { Task { await invite() } }.disabled(issuing)
-                    if !code.isEmpty {
-                        if let qr {
-                            Image(uiImage:qr).interpolation(.none).resizable().scaledToFit()
-                                .frame(width:184,height:184).padding(20).background(.white)
-                                .frame(maxWidth:.infinity).accessibilityLabel("配对二维码")
-                        }
-                        Text("5 分钟内有效，扫码或输入一次性配对码。").font(.caption)
-                        Text(code).textSelection(.enabled).font(.system(.footnote,design:.monospaced))
-                    }
-                }
-                Section("通知") {
-                    Toggle("提醒所有新条目",isOn:Binding(get:{inbox.pushEnabled},set:{ value in Task { await reminders(value) } }))
-                    Text("锁屏只显示有新内容。").font(.caption)
-                }
-            }.navigationTitle("设置")
-                .toolbar { Button("完成") { dismiss() } }
-                .task(id:code) { if !code.isEmpty { await watchInvitation(code) } }
-                .task(id:code) { if !code.isEmpty { await expireInvitation(code) } }
-                .onAppear {
-                    if let policy = inbox.session?.policy { hours = String(policy.hours); mb = String(policy.mb) }
-                }
-                .confirmationDialog("撤销设备连接",isPresented:Binding(get:{revoking != nil},set:{if !$0 { revoking = nil }}),presenting:revoking) { device in
-                    Button("撤销 "+device.name,role:.destructive) { Task { await revoke(device.id) } }
-                    Button("取消",role:.cancel) {}
-                }
-        }
+            }
+            .onAppear {
+                if let policy = inbox.session?.policy { hours = String(policy.hours); mb = String(policy.mb) }
+            }
+        }.presentationDetents([.medium,.large])
     }
 
     // The server validates the new rule and publishes it to every device.
@@ -145,60 +258,4 @@ struct SettingsView: View {
         } catch { inbox.report(error) }
     }
 
-    // Never persist invitations on the device.
-    private func invite() async {
-        struct Invitation: Decodable { let code: String; let id: String?; let until: Double }
-        guard let api = inbox.client else { return }
-        issuing = true
-        defer { issuing = false }
-        do {
-            let result = try JSONDecoder().decode(Invitation.self,from:await api.data("invitations","POST"))
-            pendingID = result.id
-            expires = min(Date().addingTimeInterval(300), Date(timeIntervalSince1970:result.until / 1000))
-            qr = PairingPayload(littlecase:1,origin:api.device.origin.absoluteString,code:result.code).image()
-            code = result.code
-        } catch { inbox.report(error) }
-    }
-
-    // End local display even when a network check is still waiting for a response.
-    private func expireInvitation(_ current: String) async {
-        do { try await Task.sleep(for:.seconds(max(0,expires.timeIntervalSinceNow))) } catch { return }
-        if code == current { code = ""; qr = nil; pendingID = nil }
-    }
-
-    // A redeemed or disabled invitation disappears on the next successful check.
-    private func watchInvitation(_ current: String) async {
-        struct Grants: Decodable { let pending: [String]? }
-        guard let id = pendingID else { return }
-        while Date() < expires {
-            do { try await Task.sleep(for:.seconds(4)) } catch { return }
-            guard code == current else { return }
-            if let api = inbox.client,
-               let data = try? await api.data("session"),
-               let grants = try? JSONDecoder().decode(Grants.self,from:data),
-               let pending = grants.pending, !pending.contains(id) { break }
-        }
-        if code == current { code = ""; qr = nil; pendingID = nil }
-    }
-
-    // Clear the view immediately if the current device is removed.
-    private func revoke(_ id: String) async {
-        guard let api = inbox.client else { return }
-        do {
-            _ = try await api.data("devices/"+id,"DELETE")
-            if api.device.device.id == id { inbox.disconnect() }
-            else { await inbox.refresh(force:true) }
-        } catch { inbox.report(error) }
-    }
-
-    // Request OS permission only when the user enables alerts.
-    private func reminders(_ enabled: Bool) async {
-        if !enabled { await inbox.configurePush(nil); return }
-        do {
-            guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert]) else {
-                throw Message("请在系统设置中允许通知")
-            }
-            UIApplication.shared.registerForRemoteNotifications()
-        } catch { inbox.report(error) }
-    }
 }

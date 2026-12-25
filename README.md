@@ -2,7 +2,9 @@
 
 LittleCase 是一个自托管的私人收件箱。你可以在电脑上放入文件，关机后用手机取走，也可以从手机发回一段文字，在电脑上一键复制。
 
-**Windows 0.3.1 和服务端 0.4.0 开发版。** 在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[本次验证与回退](./docs/planning/unified-release.md)。
+**iPhone 0.3.0 和服务端 0.5.0 开发版。** 在 room 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对和外观。详见 [iPhone 使用与签名](./docs/frontend/ios.md)和[验证与回退](./docs/planning/ios-room-release.md)。
+
+在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。Windows 0.3.1 发行包内置服务端 0.4.0，可连接 0.5.0。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[桌面验证与回退](./docs/planning/unified-release.md)。
 
 ## 使用方式
 

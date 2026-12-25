@@ -13,19 +13,23 @@ struct EntryDetail: View {
             VStack(alignment:.leading,spacing:16) {
                 if let entry = inbox.selected, entry.id == id {
                     HStack {
-                        Label(entry.source,systemImage:entry.symbol)
+                        Label(inbox.speaker(entry),systemImage:entry.symbol)
                         if let task = entry.task { Text("/ "+task) }
                         Text(entry.date,style:.time)
                         Spacer()
                         Text(entry.kind).foregroundStyle(Color.accentColor)
                     }.font(.caption)
-                    Text(entry.title).font(.title2.bold()).textSelection(.enabled)
+                    if entry.type != "text" || entry.text == nil {
+                        Text(entry.title).font(.title2.bold()).textSelection(.enabled)
+                    }
                     if let text = entry.text {
-                        Text(text).textSelection(.enabled)
+                        SelectedText(text:text) { selection in
+                            Task { await inbox.sendSelection(selection) }
+                        }
                         if entry.type == "text" {
                             Button(copied ? "已复制" : "复制") {
                                 UIPasteboard.general.string = text
-                                copied = UIPasteboard.general.string == text
+                                copied = true
                             }.buttonStyle(.borderedProminent)
                         }
                     }
@@ -46,6 +50,7 @@ struct EntryDetail: View {
             }.frame(maxWidth:.infinity,alignment:.leading).padding(18)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .roomBackground()
         .task(id:id) { await inbox.load(id) }
         .refreshable { await inbox.load(id) }
     }
@@ -178,46 +183,27 @@ struct GraphView: View {
 struct FileRow: View {
     @EnvironmentObject var inbox: Inbox
     let file: Attachment
-    @State private var local: URL?
-    @State private var preview: URL?
-    @State private var loading = false
-    @State private var failure = ""
-    private var canPreview: Bool {
-        guard let mime = file.mime else { return false }
-        return mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") || mime == "text/plain" || mime == "application/pdf"
-    }
-
     var body: some View {
-        VStack(alignment:.leading,spacing:8) {
-            Text(file.name).bold()
-            if let ms = file.expires {
-                Text(file.size+" · 到期 "+Date(timeIntervalSince1970:ms/1000).formatted(date:.numeric,time:.standard)).font(.caption)
-            }
-            if file.state != "ready" { Text(file.state == "expired" ? "已过期" : "原件缺失") }
-            else if let local {
+        Button {
+            inbox.preview = PreviewSelection(file:file)
+        } label: {
+            VStack(alignment:.leading,spacing:9) {
+                if file.isPicture && file.available { PictureSample(file:file,compact:false) }
                 HStack {
-                    if canPreview { Button("预览") { preview = local } }
-                    ShareLink(item:local) { Label("保存到文件或分享",systemImage:"square.and.arrow.up") }
-                }.buttonStyle(.bordered)
-            } else {
-                Button(loading ? "下载中…" : "下载原件") {
-                    guard let api = inbox.client else { return }
-                    loading = true
-                    Task {
-                        defer { loading = false }
-                        do { local = try await api.save(file); failure = "" }
-                        catch { failure = "未完成下载"; inbox.report(error) }
+                    FileBadge(file:file)
+                    VStack(alignment:.leading,spacing:4) {
+                        Text(file.name).bold().lineLimit(3)
+                        Text(file.availability).font(.caption).foregroundStyle(.secondary)
                     }
-                }.buttonStyle(.borderedProminent).disabled(loading)
+                    Spacer()
+                    if file.available { Text("打开").foregroundStyle(Color.accentColor) }
+                }
+                if let ms = file.expires {
+                    Text("到期 "+Date(timeIntervalSince1970:ms/1000).formatted(date:.numeric,time:.standard))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
-            if !failure.isEmpty { Text(failure).foregroundStyle(.red) }
-        }
-        .quickLookPreview($preview)
-        .onDisappear {
-            if let local, local.deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL == FileManager.default.temporaryDirectory.standardizedFileURL {
-                try? FileManager.default.removeItem(at:local)
-            }
-            local = nil
-        }
+            .padding(12).background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:18))
+        }.buttonStyle(.plain).disabled(!file.available)
     }
 }

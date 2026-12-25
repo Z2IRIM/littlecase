@@ -1,5 +1,7 @@
 # 前端组件清单
 
+iPhone 的 [Home](../../ios/App/Home.swift) 负责三页导航、设备头像、附件标识与颜色。[room 时间流](../../ios/App/Room.swift)与[输入栏](../../ios/App/RoomComposer.swift)处理会话，[历史](../../ios/App/History.swift)处理分类查询，二者共用[附件预览](../../ios/App/FilePreview.swift)和[详情选文](../../ios/App/SelectedText.swift)。[设置](../../ios/App/Settings.swift)和[设备配对](../../ios/App/DeviceSettings.swift)沿用原有权限。这些视图仅在 iPhone 业务中使用。
+
 桌面端的[首次使用与恢复](../../web/src/Start.tsx)、[插图](../../web/src/SetupArt.tsx)、[连接已有收件箱](../../web/src/ConnectDesktop.tsx)和[向导样式](../../web/src/setup.css)专用于初始化流程。设备配对与设置沿用 [Connection](../../web/src/Connection.tsx)，管理端在独立的本地视图中复用原有六个栏目。
 
 收件箱与[私有管理页](../service/console.md)沿用已确认的交互预览。[收件箱入口](../../web/src/main.tsx)及[收件箱样式](../../web/src/inbox.css)与独立的[管理入口](../../control/ui/index.js)和[管理样式](../../control/ui/console.css)分开。二者共享[配对二维码绘制逻辑](../../web/src/pairingQR.ts)，仅用于展示当前窗口签发的一次性码。设备授权、备份确认、扫码视图均为业务专用，未引入通用组件。

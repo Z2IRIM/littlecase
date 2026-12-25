@@ -44,11 +44,11 @@ export function fileInfo(db, id) {
   return file
 }
 
-// List rows contain summaries only; an opened detail carries the actual request and attachments.
+// Only owner queries include the authenticated sender ID. Display names may be identical.
 function project(db, row, full) {
   const { id,seq,category,source,type,title,created } = row
   const data = JSON.parse(row.payload)
-  const item = { id,seq,category,source,type,title,created,task:data.task,project:data.project }
+  const item = { id,seq,category,source,deviceId:row.device,type,title,created,task:data.task,project:data.project }
   if (data.file) item.file = fileInfo(db,data.file)
   if (data.attachments) item.attachments = data.attachments.map(a=>a.id ? fileInfo(db,a.id) : a)
   if (full) {

@@ -6,6 +6,12 @@ import UserNotifications
     @Published var client: API?
     @Published var session: Snapshot?
     @Published var rows: [Entry] = []
+    @Published var room: [Entry] = []
+    @Published var earlier: Int?
+    @Published var preview: PreviewSelection?
+    @Published var roomNotice = ""
+    private var roomSerial = 0
+    private var roomAnchor = 0
     @Published var sources: [String] = []
     @Published var selected: Entry?
     @Published var path: [String] = []
@@ -40,6 +46,13 @@ import UserNotifications
         client = nil
         session = nil
         rows = []
+        roomSerial += 1
+        room = []
+        earlier = nil
+        roomAnchor = 0
+        preview = nil
+        roomNotice = ""
+        ImageSamples.shared.removeAllObjects()
         sources = []
         path = []
         selected = nil
@@ -77,12 +90,80 @@ import UserNotifications
             session = info
             if force || revision != info.revision || !error.isEmpty {
                 error = ""
-                await search(keepPages:true)
+                await loadRoom()
+                guard self.client?.device.device.id == info.id else { return }
+                if category.isEmpty && source.isEmpty && query.isEmpty && type.isEmpty,
+                   rows.count <= room.count, earlier == nil {
+                    generation += 1
+                    rows = Array(room.reversed())
+                    total = rows.count
+                    sources = Array(Set(rows.map(\.source))).sorted()
+                    next = nil
+                } else {
+                    await search(keepPages:true)
+                }
                 if let id = path.last { await load(id) }
                 if error.isEmpty && !Task.isCancelled { revision = info.revision }
                 WidgetCenter.shared.reloadAllTimelines()
             }
         } catch { report(error) }
+    }
+
+    // Read unfiltered chat independently. Preserve loaded pages and the anchor while going back.
+    func loadRoom(more: Bool = false) async {
+        guard let client, !more || earlier != nil else { return }
+        roomSerial += 1
+        let serial = roomSerial
+        var request: [String:Any] = [:]
+        if more, let earlier { request = ["before":earlier, "anchor":roomAnchor] }
+        var result: [Entry] = []
+        let wanted = more ? 1 : max(1,room.count)
+        do {
+            repeat {
+                let page = try await client.page(request)
+                guard serial == roomSerial, !Task.isCancelled else { return }
+                result.append(contentsOf:page.items)
+                if let cursor = page.next, result.count < wanted {
+                    request = ["before":cursor,"anchor":page.anchor]
+                } else {
+                    earlier = page.next
+                    roomAnchor = page.anchor
+                    room = Array(result.reversed()) + (more ? room : [])
+                    return
+                }
+            } while true
+        } catch { if serial == roomSerial { report(error) } }
+    }
+
+    // Use stable per-device identity, never a display name, to determine message alignment.
+    func authoredHere(_ entry: Entry) -> Bool {
+        guard entry.category != "agents", let id = entry.deviceId else { return false }
+        return id == session?.id
+    }
+
+    // Disambiguate same-name senders, including older devices which have since been revoked.
+    func speaker(_ entry: Entry) -> String {
+        guard entry.category != "agents", let id = entry.deviceId else { return entry.source }
+        let peers = session?.devices ?? []
+        if peers.contains(where:{ $0.name == entry.source && $0.id != id }) ||
+            !peers.contains(where:{ $0.id == id }) {
+            return entry.source + " · " + id.prefix(5).uppercased()
+        }
+        return entry.source
+    }
+
+    // A deliberate menu action sends only the selected text, without touching the pasteboard.
+    func sendSelection(_ selection: String) async {
+        guard let client, !selection.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { return }
+        do {
+            try await client.send(selection,op:UUID().uuidString.lowercased())
+            guard client.device.device.id == self.client?.device.device.id else { return }
+            roomNotice = "已发送到剪贴板"
+            await refresh(force:true)
+        } catch {
+            report(error)
+            if client.device.device.id == self.client?.device.device.id { roomNotice = self.error }
+        }
     }
 
     // Reconcile all previously visible pages. Late search results never replace a newer query.
@@ -140,25 +221,28 @@ import UserNotifications
             operations[item.id] = nil
         } catch { report(error) }
         await load(item.id)
+        await loadRoom()
         await search(keepPages:true)
     }
 
     // Send all picked files independently and report each actual publication result.
     func upload(_ files: [URL]) async {
         guard let client else { return }
-        var outcomes: [String] = []
+        var failures: [String] = []
         for file in files {
-            guard !Task.isCancelled, self.client != nil else { return }
+            guard !Task.isCancelled, self.client?.device.device.id == client.device.device.id else { return }
             status = "正在发送 "+file.lastPathComponent
             do {
                 try await client.send(file:file,name:file.lastPathComponent,op:UUID().uuidString.lowercased())
-                outcomes.append(file.lastPathComponent+" · 已发送")
             } catch {
                 report(error)
-                outcomes.append(file.lastPathComponent+" · 未发送")
+                failures.append(file.lastPathComponent+" · "+self.error)
             }
         }
-        status = outcomes.joined(separator:"\n")
+        guard self.client?.device.device.id == client.device.device.id else { return }
+        status = failures.joined(separator:"\n")
+        let sent = files.count - failures.count
+        roomNotice = failures.isEmpty ? "已发送 \(sent) 个文件" : "已发送 \(sent) 个，\(failures.count) 个未发送"
         await refresh(force:true)
     }
 

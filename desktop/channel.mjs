@@ -4,7 +4,8 @@ import {ensure,failure,launch,SetupFailure} from './ssh.mjs'
 const files=['admin','agents','data','devices','events','files','http','inbox','input','main','maintenance','push']
   .map(name=>'server/'+name+'.mjs').concat('control/entry.py','control/host.py','control/worker.mjs','control/vault.mjs','LICENSE')
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
-export const version=JSON.parse(read('package.json')).serviceVersion||'0.4.0'
+const manifest=JSON.parse(read('package.json'))
+export const version=manifest.serviceVersion||manifest.version
 
 // Ship only this installed bundle. Form values are JSON data, never shell or Python source.
 export function provision(profile,request,progress){

@@ -10,11 +10,13 @@
 4. 80 和 443 空闲时，[部署程序](../../control/provision.py)使用固定摘要的 Node 和 Caddy 镜像配置自动 HTTPS。已有网站占用端口时保留原站点，可选择自行接入反向代理。将域名转发到本机 `https://127.0.0.1:18443`，信任 `/opt/littlecase/tls/upstream.crt`，保留 Host、事件流和上传大小，代理应在本机 443 也能通过该域名完成 TLS 校验。应用上游仅绑定回环。
 5. 等待证书或中断时选择「继续上次部署」。重新探测同一实例，沿用远端保存的安装进度与原数据库。成功后电脑自动配对，可直接生成二维码添加手机。更换电脑用「找回服务管理权限」，找不到实例时直接返回。连接未完成时先检查服务与授权，再决定是否重新操作。
 
-日常维护见[私有管理页](./console.md)，升级条件与回退见[交付记录](../planning/unified-release.md)。部署参考 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)、[反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)和 [Ubuntu Compose v2](https://packages.ubuntu.com/noble/docker-compose-v2)。
+日常维护见[私有管理页](./console.md)。升级条件与回退见[统一部署入口交付记录](../planning/unified-release.md)和 [0.5.0 升级记录](../planning/ios-room-release.md)。部署参考 [Caddy 自动 HTTPS](https://caddyserver.com/docs/automatic-https)、[反向代理](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)和 [Ubuntu Compose v2](https://packages.ubuntu.com/noble/docker-compose-v2)。
 
 ## 单独运行 API
 
-0.4.0 默认只提供 API。手动运行 API 仅需要 `server/` 和 Node 内置模块，启用桌面管理还需要上述受管布局。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
+0.5.0 默认只提供 API。手动运行 API 仅需要 `server/` 和 Node 内置模块，启用桌面管理还需要上述受管布局。核对发行包 SHA-256 后解压到新目录。从包根目录直接使用 `node server/admin.mjs` 代替下文的 `npm run admin --`，以 `node server/main.mjs` 启动。非 API 路径返回空白 404，匿名访问 `/api/session` 返回 401。桌面客户端在本机加载界面，无需公网首页。
+
+0.5.0 的所有者列表和详情增加 `deviceId`，取自写入时的已鉴权设备。同名设备可据此区分。工具通道仍不能获取列表或详情。旧客户端可忽略该字段。Windows 0.3.1 发行包内置的是 0.4.0，连接新版时可继续收发，不能用旧包下发新版。
 
 从源码构建桌面客户端时，在构建机执行以下命令。
 

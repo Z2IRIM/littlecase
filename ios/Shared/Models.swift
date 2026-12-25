@@ -96,6 +96,8 @@ struct Entry: Decodable, Identifiable {
     let id: String
     let title: String
     let source: String
+    let deviceId: String?
+    let summary: String?
     let category: String
     let type: String
     let task: String?

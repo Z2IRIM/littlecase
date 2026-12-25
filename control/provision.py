@@ -25,7 +25,7 @@ PENDING = BASE/'pending.json'
 DATA = Path('/var/lib/littlecase')
 VAULT = Path('/var/lib/littlecase-admin')
 RUNTIME = BASE/'runtime/node'
-VERSION = '0.4.0'
+VERSION = '0.5.0'
 RELEASE = BASE/'releases'/VERSION
 NODE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 EDGE = 'caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0'
@@ -202,7 +202,7 @@ def healthy(origin,attempts=15):
 def upgrade(q):
     """Back up once, switch the application only, and restore the prior launcher on failure."""
     current,origin=instance()
-    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0'),'changed')
+    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0'),'changed')
     require(not PENDING.exists() and not CONSOLE.is_symlink() and not COMPOSE.is_symlink())
     original=COMPOSE.read_bytes()
     old=(str(current)+':/app:ro').encode()

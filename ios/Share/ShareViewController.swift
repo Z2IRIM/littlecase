@@ -18,7 +18,7 @@ import UniformTypeIdentifiers
         label.text = "发送到 LittleCase · \(providers.count) 项"
         label.font = .preferredFont(forTextStyle:.headline)
         send.configuration = .filled()
-        send.setTitle("发送",for:.normal)
+        send.setTitle("Send to LittleCase",for:.normal)
         send.isEnabled = !providers.isEmpty
         send.addTarget(self,action:#selector(submit),for:.touchUpInside)
         let cancel = UIButton(type:.system)
