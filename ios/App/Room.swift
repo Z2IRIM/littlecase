@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RoomView: View {
     @EnvironmentObject private var inbox: Inbox
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var nearBottom = true
     @State private var unseen = false
     @State private var fetching = false
@@ -9,7 +10,7 @@ struct RoomView: View {
     @FocusState private var writing: Bool
     @State private var picking = false
     @State private var choice: RoomComposer.Choice?
-    @State private var refit = 0
+    @State private var choosingAvatar = false
     let active: Bool
 
     var body: some View {
@@ -26,7 +27,8 @@ struct RoomView: View {
                 if unseen {
                     Button { jump += 1 } label: {
                         Label("新消息",systemImage:"arrow.down").font(.footnote.bold()).padding(10)
-                    }.roomGlass()
+                    }.buttonStyle(RoomPress()).roomGlass()
+                        .transition(reduced ? .identity : .scale(scale:0.9).combined(with:.opacity))
                 }
                 RoomComposer(writing:$writing,sent:{ jump += 1 },picking:$picking,choice:$choice)
             }.padding(.horizontal,15).padding(.top,5).padding(.bottom,8)
@@ -36,8 +38,10 @@ struct RoomView: View {
                 AttachmentWindow(picking:$picking,choice:$choice,anchor:anchor)
             }
         }
-        .animation(.snappy(duration:0.2),value:picking)
+        .animation(reduced ? nil : .snappy(duration:0.2),value:picking)
+        .animation(reduced ? nil : .easeOut(duration:0.16),value:unseen)
         .onChange(of:active) { _,value in if !value { picking = false; writing = false } }
+        .sheet(isPresented:$choosingAvatar) { AvatarSheet() }
         .roomBackground()
     }
 
@@ -56,18 +60,27 @@ struct RoomView: View {
                             }
                         }.disabled(fetching).font(.footnote).frame(minHeight:44)
                     }
-                    let current = inbox.room
+                    let current = inbox.photoBatches.messages(inbox.room)
                     ForEach(Array(current.enumerated()),id:\.element.id) { index, item in
-                        let previous = index > 0 ? current[index-1] : nil
-                        RoomMessage(entry:item,previous:previous) { if nearBottom { refit += 1 } }
-                            .id(item.id)
+                        let previous = index > 0 ? current[index-1].entry : nil
+                        RoomMessage(entry:item.entry,previous:previous,photos:item.photos) {
+                            choosingAvatar = true
+                        }.id(item.id)
+                            .transition(.asymmetric(insertion:.opacity.combined(with:.offset(y:8)),removal:.identity))
                     }
+                    .animation(reduced || !nearBottom ? nil : .easeOut(duration:0.2),value:current.last?.id)
                     Color.clear.frame(height:12).id("latest")
-                        .onAppear { nearBottom = true; unseen = false }
+                        .onGeometryChange(for:Bool.self) { proxy in
+                            guard let viewport = proxy.bounds(of:.scrollView) else { return false }
+                            return viewport.maxY >= -24
+                        } action: { visible in
+                            nearBottom = visible
+                            if visible { unseen = false }
+                        }
                         .onDisappear { nearBottom = false }
                 }.padding(.horizontal,16)
             }
-            .defaultScrollAnchor(.bottom)
+            .roomAnchor()
             .scrollDismissesKeyboard(.interactively)
             .refreshable { await inbox.refresh(force:true) }
             .overlay {
@@ -78,7 +91,6 @@ struct RoomView: View {
                     }
                 }
             }
-            .onChange(of:refit) { _,_ in reader.scrollTo("latest",anchor:.bottom) }
             .onChange(of:inbox.room.last?.id,initial:true) { old,id in
                 guard id != nil else { return }
                 if old == nil || nearBottom { reader.scrollTo("latest",anchor:.bottom) }
@@ -86,9 +98,21 @@ struct RoomView: View {
             }
             .onChange(of:jump) { _,_ in
                 unseen = false
-                withAnimation(.snappy) { reader.scrollTo("latest",anchor:.bottom) }
+                withAnimation(reduced ? nil : .snappy) { reader.scrollTo("latest",anchor:.bottom) }
             }
             .onChange(of:writing) { _,active in if active && nearBottom { jump += 1 } }
+        }
+    }
+}
+
+private extension View {
+    // Start at the newest message, leaving subsequent content-size changes unanchored.
+    @ViewBuilder func roomAnchor() -> some View {
+        if #available(iOS 18.0, *) {
+            self.defaultScrollAnchor(.bottom,for:.initialOffset)
+                .defaultScrollAnchor(.bottom,for:.alignment)
+        } else {
+            self.defaultScrollAnchor(.bottom)
         }
     }
 }
@@ -100,7 +124,8 @@ private struct RoomMessage: View {
     @AppStorage("lc.accent") var accent = "海松"
     let entry: Entry
     let previous: Entry?
-    let imageWillResize: () -> Void
+    let photos: [Entry]
+    let chooseAvatar: () -> Void
 
     private var mine: Bool { inbox.authoredHere(entry) }
     private var agent: Bool { entry.category == "agents" }
@@ -116,8 +141,8 @@ private struct RoomMessage: View {
                 Text(Calendar.current.isDateInToday(entry.date) ? "今天" : entry.date.formatted(.dateTime.month().day().year()))
                     .font(.caption).foregroundStyle(RoomStyle.caption).padding(.top,16)
             }
-            HStack(alignment:.top,spacing:9) {
-                if mine { Spacer(minLength:44) }
+            HStack(alignment:.top,spacing:mine && avatars ? 4 : 9) {
+                if mine { Spacer(minLength:11) }
                 else if avatars {
                     DeviceAvatar(source:entry.source,agent:agent).opacity(grouped ? 0 : 1)
                 }
@@ -130,15 +155,35 @@ private struct RoomMessage: View {
                     }
                     message
                         .contextMenu {
-                            Button { inbox.path = [entry.id] } label: { Label("查看详情",systemImage:"info.circle") }
+                            if photos.count > 1 {
+                                Menu("查看详情",systemImage:"info.circle") {
+                                    ForEach(photos) { item in
+                                        Button(item.title) { inbox.showDetail(item) }
+                                    }
+                                }
+                            } else {
+                                Button { inbox.showDetail(entry) } label: { Label("查看详情",systemImage:"info.circle") }
+                            }
                             if entry.type == "text" {
                                 Button { Task { await copyMessage() } } label: { Label("复制全文",systemImage:"doc.on.doc") }
                             }
                         }
-                    if mine { Text(entry.date,style:.time).font(.caption2).foregroundStyle(RoomStyle.caption) }
+                    if mine {
+                        HStack(spacing:4) {
+                            if photos.count > 1 { Text("\(photos.count) 张 ·") }
+                            Text(entry.date,style:.time)
+                        }.font(.caption2).foregroundStyle(RoomStyle.caption)
+                    }
                 }
                 if !mine { Spacer(minLength:11) }
-            }.padding(.top,grouped ? 6 : 17)
+                else if avatars {
+                    Button(action:chooseAvatar) {
+                        DeviceAvatar(source:entry.source,local:true)
+                            .frame(width:44,height:44,alignment:.topTrailing).contentShape(Rectangle())
+                    }.buttonStyle(RoomPress()).accessibilityLabel("更换本机头像")
+                }
+            }.frame(maxWidth:.infinity,alignment:mine ? .trailing : .leading)
+                .padding(.top,grouped ? 6 : 17)
         }
     }
 
@@ -154,19 +199,21 @@ private struct RoomMessage: View {
                         }
                         Spacer(minLength:0)
                     }.padding(.leading,12).padding(.vertical,12).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(RoomPress())
                 DownloadButton(file:file,entry:entry,mine:mine)
             }.padding(.trailing,5).frame(maxWidth:247)
                 .foregroundStyle(mine ? RoomStyle.onTint : Color.primary)
                 .background(mine ? RoomStyle.tint(accent) : RoomStyle.tile,in:bubble)
         } else {
             Button { open() } label: {
-                if let file = entry.file {
-                    PictureSample(file:file,compact:false,willResize:imageWillResize)
+                if photos.count > 1 {
+                    PhotoStack(photos:photos)
+                } else if let file = entry.file {
+                    PictureSample(file:file,compact:false,mine:mine)
                 } else {
                     textBubble
                 }
-            }.buttonStyle(.plain)
+            }.buttonStyle(RoomPress())
         }
     }
 
@@ -192,16 +239,20 @@ private struct RoomMessage: View {
 
     // Open an available attachment immediately. Expired entries retain their metadata.
     private func open() {
-        if let file = entry.file { inbox.preview = PreviewSelection(file:file,entry:entry) }
-        else { inbox.path = [entry.id] }
+        if let file = entry.file {
+            inbox.preview = PreviewSelection(file:file,entry:entry,photos:photos)
+        } else { inbox.showDetail(entry) }
     }
 
     // The query provides only a short summary, so copy the full authorized message.
     private func copyMessage() async {
         guard let api = inbox.client else { return }
         do {
-            let full = try await api.entry(entry.id)
+            let full: Entry
+            if let cached = inbox.cache.text(entry.id) { full = cached }
+            else { full = try await api.entry(entry.id) }
             guard inbox.session?.id == api.device.device.id, let text = full.text else { return }
+            inbox.cache.storeText(full)
             UIPasteboard.general.string = text
             inbox.roomNotice = "已复制"
         } catch { inbox.report(error) }

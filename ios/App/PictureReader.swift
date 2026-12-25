@@ -5,31 +5,51 @@ struct PictureReader: View {
     let image: UIImage
     let animation: URL?
     @Binding var fullscreen: Bool
-    @State private var zoom = 1.0
+    @Binding var zoom: Double
+    let insets: EdgeInsets
+    let hasStrip: Bool
     @State private var frame: UIImage?
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var paused = false
 
     var body: some View {
-        VStack(spacing:12) {
-            PictureCanvas(image:frame ?? image,zoom:$zoom,fullscreen:$fullscreen)
-            HStack(spacing:12) {
-                if animation != nil {
-                    Button { paused.toggle() } label: {
-                        Image(systemName:paused ? "play.fill" : "pause.fill").frame(width:46,height:46)
-                    }.roomGlass().accessibilityLabel(paused ? "播放动图" : "暂停动图")
+        ZStack {
+            if !fullscreen {
+                GeometryReader { proxy in
+                    Image(uiImage:image).resizable().scaledToFill()
+                        .frame(width:proxy.size.width,height:proxy.size.height)
+                        .clipped().blur(radius:30).opacity(0.31).allowsHitTesting(false)
                 }
-                HStack(spacing:0) {
-                    scaleButton(-0.5)
-                    Button("\(Int((zoom*100).rounded()))%") { zoom = 1 }
-                        .font(.subheadline.bold().monospacedDigit()).frame(minWidth:60,minHeight:44)
-                        .accessibilityLabel("恢复到适合屏幕大小")
-                    scaleButton(0.5)
-                }.roomGlass()
             }
-            .buttonStyle(.plain).padding(.bottom,12).opacity(fullscreen ? 0 : 1)
-            .allowsHitTesting(!fullscreen).accessibilityHidden(fullscreen)
-        }
+            PictureCanvas(image:frame ?? image,zoom:$zoom,fullscreen:$fullscreen,reduced:reduced)
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: zoom = min(4,zoom+0.5)
+                    case .decrement: zoom = max(1,zoom-0.5)
+                    @unknown default: break
+                    }
+                }
+            if !fullscreen {
+                if zoom > 1.01 {
+                    VStack {
+                        Button { zoom = 1 } label: {
+                            Label("\(Int((zoom*100).rounded()))%",systemImage:"arrow.down.right.and.arrow.up.left")
+                                .font(.footnote.weight(.medium).monospacedDigit())
+                                .padding(.horizontal,16).frame(minHeight:44)
+                        }.roomGlass().accessibilityLabel("恢复到适合屏幕大小")
+                        Spacer()
+                    }.padding(.top,insets.top+69)
+                }
+                if animation != nil {
+                    VStack {
+                        Spacer()
+                        Button { paused.toggle() } label: {
+                            Image(systemName:paused ? "play.fill" : "pause.fill").frame(width:46,height:46)
+                        }.roomGlass().accessibilityLabel(paused ? "播放动图" : "暂停动图")
+                    }.padding(.bottom,insets.bottom+(hasStrip ? 106 : 12))
+                }
+            }
+        }.foregroundStyle(.white).buttonStyle(RoomPress())
         .onAppear { paused = reduced }
         .task(id:animation) {
             guard let animation, let frames = GIFFrames(url:animation) else { return }
@@ -45,12 +65,6 @@ struct PictureReader: View {
         }
     }
 
-    // Expose the same zoom range to a single finger and VoiceOver.
-    private func scaleButton(_ step:Double) -> some View {
-        Button { zoom = min(4,max(1,zoom+step)) } label: {
-            Image(systemName:step < 0 ? "minus" : "plus").frame(width:46,height:46)
-        }.disabled(step < 0 ? zoom <= 1 : zoom >= 4).accessibilityLabel(step < 0 ? "缩小" : "放大")
-    }
 }
 
 // Decode one bounded frame at a time, preserving GIF delays without retaining the whole sequence.
@@ -80,6 +94,7 @@ private struct PictureCanvas: UIViewRepresentable {
     let image: UIImage
     @Binding var zoom: Double
     @Binding var fullscreen: Bool
+    let reduced: Bool
 
     // UIKit handles native pan, pinch and double-tap around the touched point.
     func makeUIView(context:Context) -> Canvas { Canvas(self) }
@@ -89,8 +104,8 @@ private struct PictureCanvas: UIViewRepresentable {
         view.model = self
         if view.photo.image !== image { view.photo.image = image }
         if view.fit > 0, !view.isZooming, !view.animating, abs(view.zoomScale/view.fit-zoom) > 0.01 {
-            view.animating = true
-            view.setZoomScale(zoom*view.fit,animated:true)
+            view.animating = !reduced
+            view.setZoomScale(zoom*view.fit,animated:!reduced)
         }
     }
 
@@ -105,7 +120,11 @@ private struct PictureCanvas: UIViewRepresentable {
             self.model = model
             photo = UIImageView(image:model.image)
             super.init(frame:.zero)
+            contentInsetAdjustmentBehavior = .never
+            showsVerticalScrollIndicator = false
+            showsHorizontalScrollIndicator = false
             addSubview(photo)
+            contentSize = photo.bounds.size
             delegate = self
             let double = UITapGestureRecognizer(target:self,action:#selector(toggle(_:)))
             double.numberOfTapsRequired = 2
@@ -133,26 +152,33 @@ private struct PictureCanvas: UIViewRepresentable {
 
         // Recenter images smaller than the viewport.
         func scrollViewDidZoom(_ scrollView:UIScrollView) {
+            if !isZooming { panGestureRecognizer.isEnabled = zoomScale > fit*1.01 }
             photo.center = CGPoint(x:max(contentSize.width,bounds.width)/2,y:max(contentSize.height,bounds.height)/2)
         }
 
         // Reflect completed native gestures in the percentage control.
         func scrollViewDidEndZooming(_ scrollView:UIScrollView,with view:UIView?,atScale scale:CGFloat) {
             animating = false
+            panGestureRecognizer.isEnabled = scale > fit*1.01
             if fit > 0 { model.zoom = scale/fit }
         }
 
         // Toggle controls without moving the canvas.
-        @objc private func chrome() { withAnimation(.easeOut(duration:0.18)) { model.fullscreen.toggle() } }
+        @objc private func chrome() { withAnimation(model.reduced ? nil : .easeOut(duration:0.18)) { model.fullscreen.toggle() } }
 
         // Focus the tapped detail or return to fit.
         @objc private func toggle(_ tap:UITapGestureRecognizer) {
             guard fit > 0 else { return }
-            animating = true
-            if zoomScale > fit*1.01 { setZoomScale(fit,animated:true); return }
+            animating = !model.reduced
+            if zoomScale > fit*1.01 {
+                setZoomScale(fit,animated:animating)
+                if model.reduced { model.zoom = 1 }
+                return
+            }
             let p = tap.location(in:photo), target = min(maximumZoomScale,fit*2.5)
             let w = bounds.width/target, h = bounds.height/target
-            zoom(to:CGRect(x:p.x-w/2,y:p.y-h/2,width:w,height:h),animated:true)
+            zoom(to:CGRect(x:p.x-w/2,y:p.y-h/2,width:w,height:h),animated:animating)
+            if model.reduced { model.zoom = target/fit }
         }
     }
 }

@@ -25,7 +25,7 @@ struct Page: Decodable {
     let total: Int
 }
 
-struct Attachment: Decodable {
+struct Attachment: Decodable, Hashable {
     let id: String?
     let name: String
     let bytes: Int64?
@@ -132,6 +132,7 @@ struct Entry: Decodable, Identifiable {
 
 struct Receipt: Decodable {
     let id: String
+    let file: Attachment?
 }
 
 struct Message: LocalizedError {

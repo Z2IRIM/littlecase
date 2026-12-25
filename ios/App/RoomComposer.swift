@@ -24,6 +24,7 @@ private struct SelectedPhoto: Transferable {
 
 struct RoomComposer: View {
     @EnvironmentObject private var inbox: Inbox
+    @Environment(\.accessibilityReduceMotion) private var reduced
     var writing: FocusState<Bool>.Binding
     let sent: () -> Void
     @Binding var picking: Bool
@@ -31,10 +32,8 @@ struct RoomComposer: View {
     enum Choice { case photo, file }
     @State private var files = false
     @State private var photos = false
-    @State private var selected: PhotosPickerItem?
+    @State private var selected: [PhotosPickerItem] = []
     @State private var pending: [URL] = []
-    @State private var photo: SelectedPhoto?
-    @State private var sample: UIImage?
     @State private var busy = false
     @AppStorage("lc.accent") private var accent = "海松"
 
@@ -59,8 +58,8 @@ struct RoomComposer: View {
             HStack(alignment:.bottom,spacing:9) {
                 Button { picking.toggle() } label: {
                     Image(systemName:"plus").rotationEffect(.degrees(picking ? 45 : 0))
-                        .animation(.snappy,value:picking).font(.title3).frame(width:45,height:45)
-                }.buttonStyle(.plain).roomGlass().disabled(busy || !pending.isEmpty)
+                        .font(.title3).frame(width:45,height:45)
+                }.buttonStyle(RoomPress()).roomGlass().disabled(busy || !pending.isEmpty)
                     .accessibilityLabel(picking ? "收起附件" : "添加附件")
                     .anchorPreference(key:AttachmentAnchor.self,value:.bounds) { $0 }
                 HStack(alignment:.bottom,spacing:4) {
@@ -73,11 +72,14 @@ struct RoomComposer: View {
                             Image(systemName:"arrow.up").font(.headline.bold()).foregroundStyle(RoomStyle.onTint)
                                 .frame(width:36,height:36).background(RoomStyle.tint(accent),in:Circle())
                                 .frame(width:46,height:46)
-                        }.disabled(busy).accessibilityLabel("发送文字")
+                        }.buttonStyle(RoomPress()).disabled(busy).accessibilityLabel("发送文字")
+                            .transition(reduced ? .identity : .scale(scale:0.6).combined(with:.opacity))
                     }
                 }.frame(minHeight:46).roomGlass()
+                    .animation(reduced ? nil : .snappy(duration:0.21),value:ready)
             }
         }
+        .animation(reduced ? nil : .snappy(duration:0.22),value:pending.isEmpty)
         .onChange(of:choice) { _,_ in openPicker() }
         .fileImporter(isPresented:$files,allowedContentTypes:[.item],allowsMultipleSelection:true) { result in
             switch result {
@@ -85,9 +87,13 @@ struct RoomComposer: View {
             case .failure(let error): inbox.report(error)
             }
         }
-        .photosPicker(isPresented:$photos,selection:$selected,matching:.images,preferredItemEncoding:.current)
-        .task(id:selected) {
-            if let selected { await prepare(selected) }
+        .photosPicker(isPresented:$photos,selection:$selected,maxSelectionCount:nil,selectionBehavior:.ordered,
+                      matching:.images,preferredItemEncoding:.current)
+        .onChange(of:selected) { _,items in
+            guard !busy, !items.isEmpty else { return }
+            selected = []
+            busy = true
+            Task { await sendPhotos(items) }
         }
         .onDisappear { if !busy { discard() } }
     }
@@ -104,9 +110,7 @@ struct RoomComposer: View {
     private var attachments: some View {
         VStack(alignment:.leading,spacing:3) {
             HStack(spacing:10) {
-                if let sample {
-                    Image(uiImage:sample).resizable().scaledToFill().frame(width:44,height:44).clipShape(RoundedRectangle(cornerRadius:9))
-                } else { Image(systemName:"doc") }
+                Image(systemName:"doc")
                 Text(pending.count > 1 ? "\(pending.count) 个文件" : pending.first?.lastPathComponent ?? "")
                     .lineLimit(2).font(.subheadline)
                 Spacer()
@@ -119,27 +123,48 @@ struct RoomComposer: View {
         }.padding(12).background(.regularMaterial,in:RoundedRectangle(cornerRadius:21))
     }
 
-    // Load a single user-selected representation, with no whole-library access.
-    private func prepare(_ item:PhotosPickerItem) async {
-        busy = true
-        defer { busy = false; selected = nil }
-        do {
-            guard let media = try await item.loadTransferable(type:SelectedPhoto.self) else { throw Message("无法读取照片") }
-            let image = await ImageSamples.sample(media.url,limit:140)
-            guard !Task.isCancelled else { ImageSamples.release(media.url); return }
-            photo = media
-            sample = image
-            pending = [media.url]
-        } catch { if !Task.isCancelled { inbox.error = "无法读取所选照片，请重新选择" } }
+    // Each committed picker selection is one ordered send. Process one temporary representation at a time.
+    private func sendPhotos(_ items:[PhotosPickerItem]) async {
+        defer { busy = false }
+        guard let api = inbox.client else { return }
+        let device = api.device.device.id
+        let batch = UUID().uuidString
+        var failures: [String] = []
+        for (offset,item) in items.enumerated() {
+            guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
+            inbox.status = "正在发送照片 \(offset+1) / \(items.count)"
+            do {
+                guard let photo = try await item.loadTransferable(type:SelectedPhoto.self) else {
+                    throw Message("无法读取照片")
+                }
+                defer { ImageSamples.release(photo.url) }
+                guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
+                let receipt = try await api.send(file:photo.url,name:photo.url.lastPathComponent,
+                                                 op:UUID().uuidString.lowercased())
+                guard inbox.client?.device.device.id == device else { return }
+                if let receipt {
+                    if items.count > 1 { inbox.photoBatches.add(receipt.id,to:batch,device:device) }
+                    if let file = receipt.file { await inbox.cache.remember(file,url:photo.url) }
+                }
+            } catch {
+                guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
+                if (try? Connection.current()) == nil { inbox.report(error); return }
+                let reason = (error as? Message)?.errorDescription ?? "无法读取或发送照片"
+                failures.append("第 \(offset+1) 张 · "+reason)
+            }
+        }
+        guard inbox.client?.device.device.id == device else { return }
+        inbox.photoBatches.save(batch)
+        inbox.status = failures.joined(separator:"\n")
+        let count = items.count - failures.count
+        if count > 0 {
+            await inbox.refresh(force:true)
+            if inbox.client?.device.device.id == device { sent() }
+        }
     }
 
-    // Picker documents remain owned by the user. Only remove our imported photo copy.
-    private func discard() {
-        if let photo { ImageSamples.release(photo.url) }
-        photo = nil
-        sample = nil
-        pending = []
-    }
+    // System file picker URLs are borrowed. Clearing a draft never deletes the user's files.
+    private func discard() { pending = [] }
 
     // Upload only after the send gesture. Keep a concurrent text draft untouched.
     private func sendFiles() async {
@@ -210,6 +235,6 @@ struct AttachmentWindow: View {
                     .foregroundStyle(color.gradient).frame(height:39)
                 Text(label).font(.subheadline.weight(.medium))
             }.frame(width:87,height:82).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(label)
+        }.buttonStyle(RoomPress()).accessibilityLabel(label)
     }
 }

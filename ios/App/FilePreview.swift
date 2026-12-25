@@ -1,163 +1,99 @@
 import SwiftUI
 import QuickLook
-import UniformTypeIdentifiers
-import ImageIO
-
-extension Attachment {
-    static let pictureExtensions = ["jpg","jpeg","png","heic","heif","tiff","tif","webp","bmp","gif","avif"]
-    var available: Bool {
-        state == "ready" && id != nil && (expires ?? .infinity) > Date().timeIntervalSince1970*1000
-    }
-    var missing: Bool { !available && state != "expired" && !(state == "ready" && expires != nil) }
-    var availability: String {
-        if available { return size + " · " + ((name as NSString).pathExtension.uppercased().nonEmptyValue ?? "文件") }
-        return missing ? "原件缺失" : "已过期"
-    }
-    var isPicture: Bool {
-        if mime?.hasPrefix("image/") == true { return true }
-        return Self.pictureExtensions.contains((name as NSString).pathExtension.lowercased())
-    }
-}
-
-private extension String {
-    var nonEmptyValue: String? { isEmpty ? nil : self }
-}
-
-// Keep only downsampled, memory-limited thumbnails. Originals never enter the image cache.
-enum ImageSamples {
-    static let shared: NSCache<NSString,UIImage> = {
-        let cache = NSCache<NSString,UIImage>()
-        cache.totalCostLimit = 24 * 1024 * 1024
-        cache.countLimit = 60
-        return cache
-    }()
-
-    // Parse the actual bytes, respecting EXIF orientation and a fixed maximum pixel dimension.
-    static func sample(_ url: URL, limit: Int) async -> UIImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL,[kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
-        let options: [CFString:Any] = [kCGImageSourceCreateThumbnailFromImageAlways:true,
-            kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceThumbnailMaxPixelSize:limit,
-            kCGImageSourceShouldCacheImmediately:true]
-        guard let cg = CGImageSourceCreateThumbnailAtIndex(source,0,options as CFDictionary) else { return nil }
-        return UIImage(cgImage:cg)
-    }
-
-    // Safely remove only the per-download folder allocated by API.save.
-    static func release(_ url: URL) {
-        let dir = url.deletingLastPathComponent()
-        guard UUID(uuidString:dir.lastPathComponent) != nil,
-              dir.deletingLastPathComponent().standardizedFileURL == FileManager.default.temporaryDirectory.standardizedFileURL else { return }
-        try? FileManager.default.removeItem(at:dir)
-    }
-}
-
-struct PictureSample: View {
-    @EnvironmentObject private var inbox: Inbox
-    let file: Attachment
-    let compact: Bool
-    var willResize: (() -> Void)? = nil
-    @State private var thumbnail: UIImage?
-    @State private var waiting = false
-    private var limit: CGFloat { compact ? 46 : 232 }
-
-    var body: some View {
-        Group {
-            if let thumbnail, file.available {
-                if compact {
-                    Image(uiImage:thumbnail).resizable().scaledToFill().frame(width:46,height:46).clipped()
-                } else {
-                    Image(uiImage:thumbnail).resizable().scaledToFit().frame(maxWidth:limit,maxHeight:272)
-                }
-            } else if compact { FileBadge(file:file) }
-            else {
-                HStack(spacing:12) {
-                    if waiting { ProgressView() } else { Image(systemName:"photo") }
-                    VStack(alignment:.leading,spacing:4) {
-                        Text(file.name).lineLimit(1).font(.subheadline)
-                        Text(file.availability).font(.caption).foregroundStyle(.secondary)
-                    }
-                }.padding(14).frame(maxWidth:limit,alignment:.leading).background(RoomStyle.tile)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius:compact ? 12 : 18))
-        .accessibilityLabel(file.name).task(id:file.id) { await load() }
-    }
-
-    // Only visible small images are loaded automatically. A tap always uses the original endpoint.
-    private func load() async {
-        thumbnail = nil
-        guard let api = inbox.client, let id = file.id, file.available,
-              let bytes = file.bytes, bytes > 0, bytes <= 6_000_000 else { return }
-        let key = (api.device.device.id+"/"+id) as NSString
-        if let existing = ImageSamples.shared.object(forKey:key) { willResize?(); thumbnail = existing; return }
-        waiting = true
-        defer { waiting = false }
-        do {
-            let url = try await api.save(file)
-            defer { ImageSamples.release(url) }
-            guard !Task.isCancelled, let image = await ImageSamples.sample(url,limit:640),
-                  !Task.isCancelled, file.available, inbox.session?.id == api.device.device.id else { return }
-            willResize?()
-            thumbnail = image
-            ImageSamples.shared.setObject(image,forKey:key,cost:Int(image.size.width * image.size.height * 4))
-        } catch {
-            if !Task.isCancelled && (try? Connection.current()) == nil { inbox.report(error) }
-        }
-    }
-}
 
 // A single presentation owns the original through decoding, sharing and export.
-struct PreviewSheet: View {
+struct FilePage: View {
     @EnvironmentObject private var inbox: Inbox
     @Environment(\.dismiss) private var dismiss
     @StateObject private var transfer = OriginalTransfer()
     @State private var attempt = 0
     @AppStorage("lc.appearance") private var mode = "跟随系统"
     @State private var info = false
-    @State private var fullscreen = false
+    @State private var dimensions: String?
     @State private var exporting: LocalOriginal?
     @State private var content = FileContent.loading
     let selection: PreviewSelection
+    @Binding var fullscreen: Bool
+    @Binding var zoom: Double
+    var insets = EdgeInsets()
+    var hasStrip = false
 
     private var file: Attachment { selection.file }
-    private var dark: Bool { content.cinema && !transfer.expired }
+    private var dark: Bool { file.isPicture || (content.cinema && !transfer.expired) }
     private var available: Bool { file.available && !transfer.expired && transfer.original != nil }
 
     var body: some View {
-        VStack(spacing:0) {
-            header.opacity(fullscreen ? 0 : 1).allowsHitTesting(!fullscreen).accessibilityHidden(fullscreen)
-            Group {
-                if transfer.expired || transfer.original == nil {
-                    TransferStatus(transfer:transfer,file:file) { attempt += 1 }
-                } else if let local = transfer.original {
-                    preview(local.url)
+        Group {
+            if file.isPicture {
+                ZStack(alignment:.top) {
+                    pageBody
+                    header
+                        .padding(.top,insets.top).padding(.horizontal,max(insets.leading,insets.trailing))
+                        .background {
+                            LinearGradient(colors:[.black.opacity(0.42),.clear],startPoint:.top,endPoint:.bottom)
+                                .padding(.bottom,-30).allowsHitTesting(false)
+                        }
+                        .opacity(fullscreen ? 0 : 1).allowsHitTesting(!fullscreen).accessibilityHidden(fullscreen)
                 }
-            }.frame(maxWidth:.infinity,maxHeight:.infinity)
-                .roomFeedback(inbox.roomNotice)
+            } else {
+                VStack(spacing:0) {
+                    header
+                    pageBody
+                }
+            }
         }
         .background((dark ? Color.black : RoomStyle.adaptive(0xe9eef1,0x14191f)).ignoresSafeArea())
         .preferredColorScheme(dark ? .dark : (mode == "跟随系统" ? nil : (mode == "深色" ? .dark : .light)))
-        .statusBarHidden(fullscreen)
         .task(id:attempt) {
             await transfer.load(file,inbox:inbox)
-            if let local = transfer.original {
+            if let local = transfer.original, !Task.isCancelled {
                 let result = await FileContent.read(local.url,file:file)
                 guard !Task.isCancelled, !transfer.expired else { return }
                 content = result
+                if case .picture = result { return }
+                fullscreen = false
             }
         }
         .task {
             await transfer.observeExpiry(file)
-            if transfer.expired { fullscreen = false; content = .loading }
+            if transfer.expired { fullscreen = false; content = .loading; exporting = nil }
         }
         .sheet(item:$exporting) { original in OriginalExporter(original:original,file:file) }
+    }
+
+    // Keep a checked thumbnail in place while the original is verified and decoded.
+    private var pageBody: some View {
+        Group {
+            if transfer.expired || !transfer.failure.isEmpty {
+                TransferStatus(transfer:transfer,file:file) { attempt += 1 }
+            } else if let local = transfer.original, !loadingPhoto {
+                preview(local.url)
+            } else if file.isPicture, let image = inbox.cache.image(file) {
+                Image(uiImage:image).resizable().scaledToFit()
+                    .overlay(alignment:.bottomTrailing) {
+                        if transfer.percent > 0 && transfer.percent < 100 {
+                            ProgressView(value:Double(transfer.percent),total:100)
+                                .progressViewStyle(.circular).padding(14)
+                        }
+                    }
+            } else {
+                TransferStatus(transfer:transfer,file:file) { attempt += 1 }
+            }
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+            .roomFeedback(inbox.roomNotice)
+            .onChange(of:transfer.failure) { _,failure in if !failure.isEmpty { fullscreen = false } }
+    }
+
+    private var loadingPhoto:Bool {
+        if case .loading = content { return file.isPicture }
+        return false
     }
 
     private var header: some View {
         HStack(spacing:8) {
             Button { dismiss() } label: {
                 Image(systemName:"xmark").frame(width:44,height:44)
-            }.buttonStyle(.plain).roomGlass().accessibilityLabel("关闭预览")
+            }.buttonStyle(RoomPress()).roomGlass().accessibilityLabel("关闭预览")
             Spacer(minLength:0)
             Button { info = true } label: {
                 VStack(spacing:3) {
@@ -165,7 +101,8 @@ struct PreviewSheet: View {
                         Text(file.name).font(.subheadline.bold()).truncationMode(.middle)
                         Image(systemName:"chevron.down").font(.caption2)
                     }
-                    Text(inbox.speaker(selection.entry)+" · "+file.size)
+                    Text(inbox.speaker(selection.entry)+" · "+(file.isPicture
+                         ? selection.entry.date.formatted(date:.omitted,time:.shortened) : file.size))
                         .font(.caption).foregroundStyle(.secondary).truncationMode(.middle)
                 }.lineLimit(1).frame(minHeight:44)
             }.buttonStyle(.plain).accessibilityHint("查看文件信息")
@@ -187,14 +124,14 @@ struct PreviewSheet: View {
                         Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
                     }.foregroundStyle(.primary).accessibilityLabel("分享原件")
                 }.roomGlass()
-            } else { Color.clear.frame(width:44,height:44) }
+            } else { Color.clear.frame(width:file.isPicture ? 89 : 44,height:44) }
         }.font(.body.weight(.medium)).padding(.horizontal,14).padding(.vertical,9)
     }
 
     private var metadata: some View {
         VStack(spacing:12) {
             HStack {
-                Text("文件信息").font(.headline)
+                Text(file.isPicture ? "照片信息" : "文件信息").font(.headline)
                 Spacer()
                 Button { info = false } label: { Image(systemName:"xmark").frame(width:44,height:44) }
                     .accessibilityLabel("关闭文件信息")
@@ -202,6 +139,7 @@ struct PreviewSheet: View {
             Divider()
             LabeledContent("文件名",value:file.name)
             LabeledContent("来源",value:inbox.speaker(selection.entry))
+            if let dimensions { LabeledContent("分辨率",value:dimensions) }
             LabeledContent("收到时间",value:selection.entry.date.formatted(date:.numeric,time:.shortened))
             LabeledContent("大小",value:file.size)
             if let ms = file.expires {
@@ -209,6 +147,11 @@ struct PreviewSheet: View {
             }
             if !available { Text(file.available ? "尚未取得原件" : file.availability).foregroundStyle(.secondary) }
         }.font(.subheadline).padding(18).frame(idealWidth:312)
+            .task(id:transfer.original?.url) {
+                guard file.isPicture, let local = transfer.original else { return }
+                let value = await ImageSamples.dimensions(local.url)
+                if !Task.isCancelled { dimensions = value }
+            }
     }
 
     // Reuse the exact downloaded original, including when the renderer cannot open it.
@@ -222,7 +165,8 @@ struct PreviewSheet: View {
         switch content {
         case .loading: ProgressView("正在打开")
         case .picture(let image,let animated):
-            PictureReader(image:image,animation: animated ? url : nil,fullscreen:$fullscreen)
+            PictureReader(image:image,animation:animated ? url : nil,fullscreen:$fullscreen,zoom:$zoom,
+                          insets:insets,hasStrip:hasStrip)
         case .text(let text,let ext): TextReader(text:text,ext:ext)
         case .pdf(let document): PDFReader(document:document)
         case .office: SystemPreview(url:url)

@@ -15,6 +15,7 @@ private enum RoomPage: String, CaseIterable {
 // Keep each visited screen mounted so the room's draft and reading position survive navigation.
 struct Home: View {
     @EnvironmentObject private var inbox: Inbox
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @AppStorage("lc.appearance") private var mode = "跟随系统"
     @AppStorage("lc.accent") private var accent = "海松"
     @State private var page = RoomPage.room
@@ -33,7 +34,7 @@ struct Home: View {
                     if visited.contains(.settings) {
                         SettingsView().pageVisible(page == .settings)
                     }
-                }
+                }.animation(reduced ? nil : .easeOut(duration:0.18),value:page)
             }
             .roomBackground()
             .toolbar(.hidden,for:.navigationBar)
@@ -75,7 +76,7 @@ struct Home: View {
                 Button { show(.room) } label: {
                     HStack(spacing:4) { Image(systemName:"chevron.left"); Text("room") }
                         .font(.body.weight(.medium)).frame(minHeight:44)
-                }.accessibilityLabel("返回 room")
+                }.buttonStyle(RoomPress()).accessibilityLabel("返回 room")
             }
             Menu {
                 ForEach(RoomPage.allCases,id:\.self) { target in
@@ -101,10 +102,23 @@ struct Home: View {
                         Text("\(inbox.session?.devices.count ?? 0) 台设备")
                         Image(systemName:"chevron.right").font(.caption2)
                     }.foregroundStyle(RoomStyle.caption).font(.subheadline).frame(minHeight:44)
-                }.buttonStyle(.plain).accessibilityLabel("已配对设备")
+                }.buttonStyle(RoomPress()).accessibilityLabel("已配对设备")
                     .accessibilityValue("\(inbox.session?.devices.count ?? 0) 台")
             }
         }.padding(.horizontal,20).padding(.top,7).padding(.bottom,5)
+    }
+}
+
+// Keep chat actions tactile without animating the size or position of neighboring rows.
+struct RoomPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    // Retain opacity feedback when system motion effects are disabled.
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.965 : 1)
+            .animation(reduced ? nil : .snappy(duration:0.18),value:configuration.isPressed)
     }
 }
 
@@ -147,11 +161,11 @@ extension View {
     // Keep operation feedback visible over the active navigation destination or file preview.
     func roomFeedback(_ message:String) -> some View {
         overlay(alignment:.top) {
-            if !message.isEmpty {
-                Text(message).font(.subheadline).lineLimit(3).foregroundStyle(.background)
-                    .padding(.vertical,10).padding(.horizontal,16).background(.primary,in:Capsule())
-                    .padding(.horizontal,14).padding(.top,6).allowsHitTesting(false)
-            }
+            Text(message).font(.subheadline).lineLimit(3).foregroundStyle(.background)
+                .padding(.vertical,10).padding(.horizontal,16).background(.primary,in:Capsule())
+                .padding(.horizontal,14).padding(.top,6).allowsHitTesting(false)
+                .opacity(message.isEmpty ? 0 : 1).accessibilityHidden(message.isEmpty)
+                .animation(.easeOut(duration:0.16),value:message.isEmpty)
         }
     }
 
@@ -184,6 +198,8 @@ struct DeviceAvatar: View {
     let source: String
     var agent = false
     var size: CGFloat = 35
+    var local = false
+    @AppStorage("lc.avatar") private var avatar = AnimalAvatar.panda
 
     private var visual: (String, Color) {
         let name = source.lowercased()
@@ -195,9 +211,15 @@ struct DeviceAvatar: View {
     }
 
     var body: some View {
-        Image(systemName:visual.0).font(.system(size:size * 0.48,weight:.medium))
-            .frame(width:size,height:size).foregroundStyle(visual.1)
-            .background(visual.1.opacity(0.13),in:Circle()).accessibilityHidden(true)
+        Group {
+            if local && !agent {
+                avatar.image.resizable().scaledToFit()
+            } else {
+                Image(systemName:visual.0).font(.system(size:size * 0.48,weight:.medium))
+                    .frame(width:size,height:size).foregroundStyle(visual.1)
+                    .background(visual.1.opacity(0.13),in:Circle())
+            }
+        }.frame(width:size,height:size).accessibilityHidden(true)
     }
 }
 

@@ -141,7 +141,7 @@ def main():
     targets = [target(t,f,files,products,assets) for t,f in TARGETS.items()]
     settings = dict(SDKROOT="iphoneos",SUPPORTED_PLATFORMS="iphoneos iphonesimulator",IPHONEOS_DEPLOYMENT_TARGET="17.0",
                     TARGETED_DEVICE_FAMILY="1",SWIFT_VERSION="5.0",CLANG_ENABLE_MODULES="YES",
-                    LC_IDENTIFIER="org.littlecase.mobile",MARKETING_VERSION="0.4.0",CURRENT_PROJECT_VERSION="4")
+                    LC_IDENTIFIER="org.littlecase.mobile",MARKETING_VERSION="0.5.0",CURRENT_PROJECT_VERSION="5")
     root = obj("root","PBXProject",mainGroup=group,productRefGroup=products_group,projectDirPath="",projectRoot="",
                buildConfigurationList=configs("Project",settings),compatibilityVersion="Xcode 14.0",
                developmentRegion="zh_CN",knownRegions=["zh_CN","Base"],targets=targets)

@@ -51,7 +51,7 @@ struct EntryDetail: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .roomBackground()
-        .task(id:id) { await inbox.load(id) }
+        .task(id:id) { await inbox.openDetail(id) }
         .refreshable { await inbox.load(id) }
     }
 

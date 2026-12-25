@@ -81,22 +81,29 @@ struct SettingsView: View {
     @AppStorage("lc.appearance") private var mode = "跟随系统"
     @State private var panel: Panel?
     private enum Panel: String, Identifiable {
-        case appearance, paired, invite, rules, selected
+        case avatar, appearance, paired, invite, rules, selected
         var id: String { rawValue }
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment:.leading,spacing:18) {
-                HStack(spacing:12) {
-                    let name = inbox.client?.device.device.name ?? "iPhone"
-                    DeviceAvatar(source:name,size:49)
-                    VStack(alignment:.leading,spacing:3) {
-                        Text(name).font(.title3.bold())
-                        Text(inbox.session != nil && inbox.error.isEmpty ? "当前设备 · 已连接" : "当前设备")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                }.padding(.top,12).padding(.bottom,5)
+                Button { panel = .avatar } label: {
+                    HStack(spacing:12) {
+                        let name = inbox.client?.device.device.name ?? "iPhone"
+                        DeviceAvatar(source:name,size:49,local:true)
+                        VStack(alignment:.leading,spacing:3) {
+                            Text(name).font(.title3.bold())
+                            Text(inbox.session != nil && inbox.error.isEmpty ? "当前设备 · 已连接" : "当前设备")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        HStack(spacing:5) {
+                            Text("头像")
+                            Image(systemName:"chevron.right").font(.caption)
+                        }.font(.subheadline).foregroundStyle(Color.accentColor)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(RoomPress()).padding(.top,12).padding(.bottom,5)
                 if !inbox.error.isEmpty { Text(inbox.error).foregroundStyle(.red).font(.caption) }
                 group("连接") {
                     row("已配对设备","desktopcomputer","\(inbox.session?.devices.count ?? 0) 台",.paired)
@@ -121,6 +128,7 @@ struct SettingsView: View {
         .roomBackground()
         .sheet(item:$panel) { active in
             switch active {
+            case .avatar: AvatarSheet()
             case .appearance: AppearanceSheet()
             case .invite, .paired: DeviceSettings(startInviting:active == .invite)
             case .rules: FileRules()
@@ -162,7 +170,7 @@ struct SettingsView: View {
                 Text(value).font(.subheadline).foregroundStyle(.secondary)
                 Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
             }.frame(minHeight:56).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }.buttonStyle(RoomPress())
     }
 
     // Request OS permission only when the user enables alerts.
@@ -205,9 +213,11 @@ private struct AppearanceSheet: View {
                         Text("标准").tag(15)
                         Text("大").tag(17)
                     }.pickerStyle(.segmented)
-                    Text("好，放在游记的第一页。").font(.system(size:CGFloat(size))).padding(14)
-                        .foregroundStyle(RoomStyle.onTint).background(RoomStyle.tint(accent),in:RoundedRectangle(cornerRadius:19))
-                        .frame(maxWidth:.infinity,alignment:.trailing)
+                    HStack(alignment:.top,spacing:9) {
+                        Text("好，放在游记的第一页。").font(.system(size:CGFloat(size))).padding(14)
+                            .foregroundStyle(RoomStyle.onTint).background(RoomStyle.tint(accent),in:RoundedRectangle(cornerRadius:19))
+                        if avatars { DeviceAvatar(source:"",local:true) }
+                    }.frame(maxWidth:.infinity,alignment:.trailing)
                     Toggle("显示设备头像",isOn:$avatars)
                 }.padding(20)
             }

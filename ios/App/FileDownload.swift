@@ -4,6 +4,7 @@ struct PreviewSelection: Identifiable {
     let id = UUID()
     let file: Attachment
     let entry: Entry
+    var photos: [Entry] = []
 }
 
 // Retain the checked local original until both the reader and any Files picker release it.
@@ -26,14 +27,13 @@ final class LocalOriginal: Identifiable {
         guard let api = inbox.client, file.available else { expired = true; return }
         let total = Double(file.bytes ?? 0)
         do {
-            let url = try await api.save(file) { [weak self] bytes in
+            let local = try await inbox.cache.original(file,api:api) { [weak self] bytes in
                 guard total > 0 else { return }
                 let value = Int(min(99,100 * Double(bytes) / total))
                 Task { @MainActor in
                     if let self, self.failure.isEmpty, value > self.percent { self.percent = value }
                 }
             }
-            let local = LocalOriginal(url)
             try Task.checkCancellation()
             guard file.available, !expired, inbox.client?.device.device.id == api.device.device.id else {
                 expired = true
@@ -91,7 +91,7 @@ struct DownloadButton: View {
                     .foregroundStyle(mine ? RoomStyle.onTint : Color.accentColor)
                     .frame(width:44,height:44).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RoomPress())
             .accessibilityLabel((saved ? "再次下载，" : "下载原件，")+file.name)
             .task(id:file.expires) {
                 await file.waitForExpiry()

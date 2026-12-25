@@ -46,6 +46,9 @@ import UserNotifications
                 if inbox.client != nil { Home() } else { PairDevice() }
             }
             .environmentObject(inbox)
+            .onReceive(NotificationCenter.default.publisher(for:UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                inbox.cache.releaseMemory()
+            }
             .task(id:phase) {
                 guard phase == .active else { return }
                 if inbox.pushEnabled { UIApplication.shared.registerForRemoteNotifications() }

@@ -142,22 +142,22 @@ struct API {
     }
 
     // Recover the original receipt after a lost acknowledgement without duplicating a write.
-    func published(_ op: String) async -> Bool {
+    func published(_ op: String) async -> Receipt? {
         struct Lookup: Decodable { let saved: Receipt? }
         guard let bytes = try? await data("operations/"+op),
-              let result = try? JSONDecoder().decode(Lookup.self,from:bytes) else { return false }
-        return result.saved != nil
+              let result = try? JSONDecoder().decode(Lookup.self,from:bytes) else { return nil }
+        return result.saved
     }
 
     // Preserve clipboard whitespace. Merely entering text never invokes this method.
     func send(_ text: String, op: String) async throws {
         let body = try JSONEncoder().encode(["text":text,"op":op])
         do { _ = try await data("texts","POST",body) }
-        catch { if !(await published(op)) { throw error } }
+        catch { if await published(op) == nil { throw error } }
     }
 
     // Upload the original file from disk, including security-scoped document picker URLs.
-    func send(file: URL, name: String, op: String) async throws {
+    @discardableResult func send(file: URL, name: String, op: String) async throws -> Receipt? {
         let scoped = file.startAccessingSecurityScopedResource()
         defer { if scoped { file.stopAccessingSecurityScopedResource() } }
         var r = request("files","POST")
@@ -165,36 +165,58 @@ struct API {
         r.setValue(name.addingPercentEncoding(withAllowedCharacters:.alphanumerics), forHTTPHeaderField:"X-File-Name")
         r.setValue(op, forHTTPHeaderField:"X-Operation")
         do {
-            let (_, response) = try await Self.network.upload(for:r,fromFile:file)
+            let (data, response) = try await Self.network.upload(for:r,fromFile:file)
             try check(response)
-        } catch { if !(await published(op)) { throw error } }
+            // Older successful responses without item metadata must never trigger an extra upload.
+            return try? JSONDecoder().decode(Receipt.self,from:data)
+        } catch {
+            guard let saved = await published(op) else { throw error }
+            return saved
+        }
     }
 
     // Save only completed downloads; file names are never trusted as paths.
-    func save(_ file: Attachment, progress:(@Sendable (Int64) -> Void)? = nil) async throws -> URL {
+    func save(_ file: Attachment, cached: Data? = nil, progress:(@Sendable (Int64) -> Void)? = nil) async throws -> URL {
         guard let id = file.id, UUID(uuidString:id) != nil, file.state == "ready",
               (file.expires ?? .infinity) > Date().timeIntervalSince1970 * 1000,
               !file.name.isEmpty, ![".",".."].contains(file.name), !file.name.contains("/"),
-              !file.name.contains("\\") else { throw Message("文件不可用") }
-        let route = request("files/"+id+"/content")
+              !file.name.contains("\\"), !file.name.contains("\0") else { throw Message("文件不可用") }
+        var route = request("files/"+id+"/content")
+        // A one-byte request checks authorization, expiry and existence before reusing a verified original.
+        let reuse = cached.flatMap { !$0.isEmpty && Int64($0.count) == file.bytes ? $0 : nil }
+        if reuse != nil {
+            route.setValue("bytes=0-0",forHTTPHeaderField:"Range")
+            route.cachePolicy = .reloadIgnoringLocalCacheData
+        }
         let (tmp,response): (URL,URLResponse)
-        if let progress {
+        if let progress, reuse == nil {
             (tmp,response) = try await OriginalRequest(progress:progress).run(route)
         } else {
-            // Visible thumbnails share the session's connection pool.
+            // Visible thumbnails and availability checks share the session's connection pool.
             (tmp,response) = try await Self.network.download(for:route)
         }
         defer { try? FileManager.default.removeItem(at:tmp) }
         try Task.checkCancellation()
         if (response as? HTTPURLResponse)?.statusCode == 410 { throw OriginalUnavailable() }
         try check(response)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw Message("下载未完成") }
+        guard let http = response as? HTTPURLResponse else { throw Message("下载未完成") }
         let attributes = try FileManager.default.attributesOfItem(atPath:tmp.path)
-        guard let size = attributes[.size] as? NSNumber, size.int64Value == file.bytes else { throw Message("下载未完成") }
+        guard let size = attributes[.size] as? NSNumber else { throw Message("下载未完成") }
+        if http.statusCode == 206 {
+            guard let reuse, size.int64Value == 1,
+                  http.value(forHTTPHeaderField:"Content-Range") == "bytes 0-0/\(reuse.count)" else {
+                throw Message("无法核对原件")
+            }
+        } else if http.statusCode != 200 || size.int64Value != file.bytes {
+            throw Message("下载未完成")
+        }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let output = dir.appendingPathComponent(file.name)
-        do { try FileManager.default.moveItem(at:tmp,to:output) }
+        do {
+            if http.statusCode == 206, let reuse { try reuse.write(to:output,options:.withoutOverwriting) }
+            else { try FileManager.default.moveItem(at:tmp,to:output) }
+        }
         catch { try? FileManager.default.removeItem(at:dir); throw error }
         return output
     }

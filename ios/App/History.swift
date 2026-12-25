@@ -3,6 +3,8 @@ import SwiftUI
 // History has its own paginated query. The room always presents the unfiltered timeline.
 struct HistoryView: View {
     @EnvironmentObject private var inbox: Inbox
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Namespace private var tabsMotion
     @State private var filtering = false
     @FocusState private var editing: Bool
     private let tabs = [("", "全部"),("file","文件"),("text","剪贴板"),("agents","Agents")]
@@ -19,13 +21,14 @@ struct HistoryView: View {
                     if inbox.session != nil && inbox.rows.isEmpty {
                         ContentUnavailableView("暂无匹配内容",systemImage:"magnifyingglass")
                     }
-                    let rows = inbox.rows
-                    ForEach(Array(rows.enumerated()),id:\.element.id) { index, entry in
-                        if index == 0 || !Calendar.current.isDate(rows[index-1].date,inSameDayAs:entry.date) {
+                    let rows = inbox.photoBatches.messages(inbox.rows)
+                    ForEach(Array(rows.enumerated()),id:\.element.id) { index, message in
+                        let entry = message.entry
+                        if index == 0 || !Calendar.current.isDate(rows[index-1].entry.date,inSameDayAs:entry.date) {
                             Text(day(entry.date)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                                 .padding(.top,19).padding(.bottom,5)
                         }
-                        historyRow(entry)
+                        historyRow(message)
                         Divider().opacity(0.5)
                     }
                     if inbox.next != nil {
@@ -75,6 +78,7 @@ struct HistoryView: View {
                 }.font(.caption)
             }
         }.padding(.horizontal,18)
+            .animation(reduced ? nil : .snappy(duration:0.22),value:filtering)
     }
 
     private var categories: some View {
@@ -85,26 +89,45 @@ struct HistoryView: View {
                     Text(tabs[i].1).font(.subheadline.weight(active ? .bold : .regular)).lineLimit(1)
                         .foregroundStyle(active ? Color.accentColor : Color.secondary)
                         .frame(minHeight:44)
-                        .overlay(alignment:.bottom) { if active { Capsule().fill(Color.accentColor).frame(height:3) } }
+                        .overlay(alignment:.bottom) {
+                            if active {
+                                Capsule().fill(Color.accentColor).frame(height:3)
+                                    .matchedGeometryEffect(id:"selection",in:tabsMotion)
+                            }
+                        }
                         .frame(maxWidth:.infinity).contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(RoomPress())
             }
         }.padding(.horizontal,13).padding(.top,5)
+            .animation(reduced ? nil : .snappy(duration:0.22),value:inbox.category)
     }
 
     // Keep the file metadata route available even for quickly previewed entries.
-    private func historyRow(_ entry:Entry) -> some View {
+    private func historyRow(_ message:TimelineMessage) -> some View {
         HStack(spacing:5) {
-            historyContent(entry)
-            if let file = entry.file { DownloadButton(file:file,entry:entry) }
+            historyContent(message)
+            if message.photos.count > 1 {
+                Menu {
+                    ForEach(message.photos) { item in
+                        if let file = item.file, file.available {
+                            Button(file.name) { inbox.download = PreviewSelection(file:file,entry:item) }
+                        }
+                    }
+                } label: {
+                    Image(systemName:"arrow.down.to.line").frame(width:44,height:44)
+                }.accessibilityLabel("选择要下载的照片")
+            } else if let file = message.entry.file { DownloadButton(file:file,entry:message.entry) }
         }
     }
 
     // Keep preview and direct export as separate, non-overlapping actions.
-    private func historyContent(_ entry:Entry) -> some View {
-        Button {
-            if let file = entry.file { inbox.preview = PreviewSelection(file:file,entry:entry) }
-            else { inbox.path = [entry.id] }
+    private func historyContent(_ message:TimelineMessage) -> some View {
+        let entry = message.entry
+        let multiple = message.photos.count > 1
+        return Button {
+            if let file = entry.file {
+                inbox.preview = PreviewSelection(file:file,entry:entry,photos:message.photos)
+            } else { inbox.showDetail(entry) }
         } label: {
             HStack(spacing:12) {
                 if let file = entry.file {
@@ -115,14 +138,22 @@ struct HistoryView: View {
                         .frame(width:46,height:46).background(Color.accentColor.opacity(0.10),in:RoundedRectangle(cornerRadius:13))
                 }
                 VStack(alignment:.leading,spacing:5) {
-                    Text(entry.title).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                    Text(subtitle(entry)).font(.caption).foregroundStyle(RoomStyle.caption).lineLimit(2)
+                    Text(multiple ? "\(message.photos.count) 张照片" : entry.title)
+                        .font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                    Text(multiple ? inbox.speaker(entry) : subtitle(entry))
+                        .font(.caption).foregroundStyle(RoomStyle.caption).lineLimit(2)
                 }
                 Spacer(minLength:2)
                 Text(entry.date,style:.time).font(.caption2).foregroundStyle(RoomStyle.caption)
             }.frame(minHeight:72).contentShape(Rectangle())
-        }.buttonStyle(.plain)
-        .contextMenu { Button("查看详情") { inbox.path = [entry.id] } }
+        }.buttonStyle(RoomPress())
+        .contextMenu {
+            if multiple {
+                ForEach(message.photos) { item in
+                    Button(item.title) { inbox.showDetail(item) }
+                }
+            } else { Button("查看详情") { inbox.showDetail(entry) } }
+        }
     }
 
     // Preserve delivery status on structured messages and the original file's expiration.

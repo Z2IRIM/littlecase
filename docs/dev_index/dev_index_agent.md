@@ -3,7 +3,8 @@
 G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
 - [私有服务运行、配对、存储和恢复](../service/operations.md)
-- [iPhone 0.4.0 标题导航、附件浮窗与文件下载定稿](../frontend/inbox-preview.md#iphone-交互定稿)
+- [iPhone 0.5.0 头像、相册多选直发、照片堆与全屏交互](../frontend/inbox-preview.md#iphone-交互定稿)
+- [iPhone 0.5.0 分组与缓存边界、验证范围和回退](../planning/ios-room-05.md)
 - [iPhone 0.4.0 构建、阅读器验证与回退](../planning/ios-viewer-release.md)
 - [iPhone 0.3.0 的 room、历史、文件预览与服务端 0.5.0 验证](../planning/ios-room-release.md)
 - [Windows 0.3.1 统一入口、服务端 0.4.0 部署与回退验证](../planning/unified-release.md)

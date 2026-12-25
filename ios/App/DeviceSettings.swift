@@ -30,7 +30,7 @@ struct DeviceSettings: View {
                     }
                     ForEach(inbox.session?.devices ?? []) { device in
                         HStack(spacing:12) {
-                            DeviceAvatar(source:device.name)
+                            DeviceAvatar(source:device.name,local:device.id == inbox.session?.id)
                             VStack(alignment:.leading,spacing:4) {
                                 Text(device.name).font(.headline)
                                 Text((device.id == inbox.session?.id ? "当前设备" : "已配对")+suffix(device))

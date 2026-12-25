@@ -12,6 +12,9 @@ import UserNotifications
     @Published var exported: Set<String> = []
     @Published var preview: PreviewSelection?
     @Published var roomNotice = ""
+    let cache = InboxCache()
+    var photoBatches = PhotoBatches()
+    private var openedFromList: String?
     private var roomSerial = 0
     private var roomAnchor = 0
     @Published var sources: [String] = []
@@ -44,6 +47,7 @@ import UserNotifications
     func disconnect() {
         generation += 1
         opened += 1
+        photoBatches.clear(device:client?.device.device.id)
         client?.device.clear()
         client = nil
         session = nil
@@ -56,7 +60,8 @@ import UserNotifications
         exported = []
         preview = nil
         roomNotice = ""
-        ImageSamples.shared.removeAllObjects()
+        cache.clear()
+        openedFromList = nil
         sources = []
         path = []
         selected = nil
@@ -91,6 +96,8 @@ import UserNotifications
         do {
             let info = try JSONDecoder().decode(Snapshot.self, from: await client.data("session"))
             guard self.client?.device.device.id == info.id else { return }
+            photoBatches.connect(info.id)
+            cache.purgeExpired()
             session = info
             if force || revision != info.revision || !error.isEmpty {
                 error = ""
@@ -127,11 +134,12 @@ import UserNotifications
                 let page = try await client.page(request)
                 guard serial == roomSerial, !Task.isCancelled else { return }
                 result.append(contentsOf:page.items)
-                if let cursor = page.next, result.count < wanted {
+                if let cursor = page.next, result.count < wanted || photoBatches.continues(result) {
                     request = ["before":cursor,"anchor":page.anchor]
                 } else {
                     earlier = page.next
                     roomAnchor = page.anchor
+                    cache.reconcile(result)
                     room = Array(result.reversed()) + (more ? room : [])
                     return
                 }
@@ -189,12 +197,33 @@ import UserNotifications
                 sources = page.sources
                 total = page.total
                 if let next { search["before"] = next; search["anchor"] = anchor }
-            } while next != nil && result.count < needed
+            } while next != nil && (result.count < needed ||
+                (query.isEmpty && source.isEmpty && photoBatches.continues(result)))
+            cache.reconcile(result)
             rows = result
         } catch { if serial == generation { report(error) } }
     }
 
-    // Fetch current details even after a widget or an old notification is tapped.
+    // Only immutable clipboard text can bypass a repeat detail fetch from a visible list.
+    func showDetail(_ entry:Entry) {
+        openedFromList = entry.type == "text" ? entry.id : nil
+        if openedFromList != nil { selected = cache.text(entry.id) }
+        path = [entry.id]
+    }
+
+    // External links and explicit refreshes always check the current server record.
+    func openDetail(_ id:String) async {
+        let fromList = openedFromList == id
+        openedFromList = nil
+        if fromList, let cached = cache.text(id) {
+            opened += 1
+            selected = cached
+            return
+        }
+        await load(id)
+    }
+
+    // Ignore a late response once navigation or the paired device changes.
     func load(_ id: String) async {
         guard let client else { return }
         opened += 1
@@ -202,7 +231,8 @@ import UserNotifications
         if selected?.id != id { selected = nil }
         do {
             let item = try await client.entry(id)
-            guard serial == opened, path.last == id else { return }
+            guard serial == opened, path.last == id, !Task.isCancelled else { return }
+            cache.storeText(item)
             selected = item
             if let fields = item.fields, drafts[id] == nil {
                 var initial: [String: Answer] = [:]

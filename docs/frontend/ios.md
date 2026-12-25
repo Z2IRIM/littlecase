@@ -46,10 +46,16 @@ xcrun simctl launch booted org.littlecase.mobile
 ## 使用
 
 1. 按[服务手册](../service/operations.md)准备系统信任的 HTTPS 地址和一次性配对码。手机须能直接访问该站点。首次连接时扫码或手动输入地址和码，核对地址及设备名称后连接。
-2. 配对后默认进入 room。本机在右侧，其他设备和 Agents 在左侧。输入文字后点上箭头发送。点「＋」在浮窗选择照片、文件，核对文件规则和内容再发。空白草稿不显示发送箭头。文字和附件分别发送。点文字看全文，长按可复制全文。右上角的设备数量代表配对数量，不表示在线数量。
+2. 配对后默认进入 room。本机在右侧，其他设备和 Agents 在左侧。输入文字后点上箭头发送。点「＋ → 照片」在系统相册勾选，确认即发送，取消不发送。选择「文件」仍须核对后点发送。空白草稿不显示发送箭头。文字和附件分别发送。点文字看全文，长按可复制全文。右上角的设备数量代表配对数量，不表示在线数量。
 3. 点击左上角的页面标题切换 room、历史和设置。点击返回 room 可继续阅读或编辑原草稿。历史按时间倒序显示。用「全部、文件、剪贴板、Agents」分类，结合关键词、来源名与类型筛选。筛选不影响 room。两页都能点开图片和文件，长按看详情。表单、报告和交付附件保留在详情中。
-4. 「设置 → 外观」调整明暗、主题色、字号和设备头像。还可在设置管理配对和文件规则、选择是否提醒。点击通知后始终用服务端最新数据加载条目。若系统拒绝通知、推送失败或手机离线，回前台后刷新核对。
+4. 「设置 → 头像」或点击 room 中自己的头像，在六款动物简笔画中选择本机头像。「设置 → 外观」调整明暗、主题色、字号和头像显示。还可在设置管理配对和文件规则、选择是否提醒。点击通知后始终用服务端最新数据加载条目。若系统拒绝通知、推送失败或手机离线，回前台后刷新核对。
 5. 长按主屏幕添加小号或中号 LittleCase 小组件。点击最近条目直达应用，实际刷新时间由 [WidgetKit](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date) 决定。无连接时不生成新的私人内容快照，已显示的旧快照可能暂时保留。没有提供锁屏小组件。
+
+### 批量照片
+
+一次相册选择在本机 room 和历史中显示为一组，点击后横滑或点底部缩略图切换。向下拖动适屏图片可关闭。点当前图片上方的文件名查看信息，下载和分享均针对当前原件。历史列表也能从下载菜单单独选择文件。相册多选按[系统有序选择](https://developer.apple.com/documentation/swiftui/view/photospicker%28ispresented%3Aselection%3Amaxselectioncount%3Aselectionbehavior%3Amatching%3Apreferreditemencoding%3A%29)处理。
+
+每张照片独立上传、计限额和到期。只把成功回执记录到[本机分组](../../ios/App/PhotoBatches.swift)，失败项按勾选序号提示。筛选只显示命中的成员，过期或缺失条目单独保留。重开应用可恢复该配对的组，解除配对清除索引。服务、其他设备、小组件和推送仍按原有单条记录处理。
 
 ### 选中文字
 
@@ -61,7 +67,8 @@ xcrun simctl launch booted org.littlecase.mobile
 
 在 room 点文件或照片，或在历史点文件行进入全屏阅读器。点文件名查看来源、大小、收到时间和到期时间。点右上角下载按钮，将**原件**另存到系统“文件”中选定的位置，分享按钮另行调用系统分享。room 文件卡、历史和详情附件也可直接下载。已导出标记只表示当前连接期间用户曾成功存储，应用不保存目的地，也不追踪系统文件后续的移动与删除。
 
-- 图片覆盖 JPG、JPEG、PNG、HEIC、HEIF、TIF、TIFF、WebP、BMP、AVIF 和 GIF，解码能力取决于系统。图片 MIME 也会尝试解码。可见图片不超过 6 MB 才自动加载缩略图，内存缓存上限约 24 MiB。大图点开后加载。点按切换控件，双击或双指缩放。静态图预览长边最多 4096 像素，GIF 逐帧限 2048 像素并可暂停。
+- 图片覆盖 JPG、JPEG、PNG、HEIC、HEIF、TIF、TIFF、WebP、BMP、AVIF 和 GIF，解码能力取决于系统。图片 MIME 也会尝试解码。只对 6 MB 以内的可见图片自动请求原件生成缩略图。大图可复用本机发送或手动打开时生成的缩略图。点按切换控件，双击或双指缩放。静态图预览长边最多 4096 像素，GIF 逐帧限 2048 像素并可暂停。
+- [连接内缓存](../../ios/App/InboxCache.swift)合并相同的缩略图请求。缩略图和不超过 12 MiB 的原件共享 40 MiB、64 个文件的内存预算，另存最近 20 条纯文字详情。重复打开原件时用授权接口请求首字节并核对范围和总长度。服务返回完整内容时按正常下载校验。内存警告、断开连接时清理缓存。通知、表单和报告仍向服务器取最新内容。
 - PDF 使用 PDFKit，左右翻页、缩放或通过缩略图跳转。DOC、DOCX、XLS、XLSX、PPT、PPTX、Pages、Numbers、Key、RTF 使用 [Quick Look](https://developer.apple.com/documentation/quicklook/qlpreviewcontroller)，页内手势、分页与工作表显示由系统和文件决定。
 - TXT、MD、LOG、CSV、TSV、JSON、XML、HTML、JS、TS、CSS、PY 以 UTF-8 源文本阅读，最多 1,000,000 字节，支持调字号、自动换行、全选和按选区投递。不会执行脚本。TXT、MD、JSON、CSV 无法直接读取时仍可尝试 Quick Look。
 - MP3、AAC、WAV、M4A、MP4、MOV、M4V 使用 AVFoundation，支持暂停、播放、拖动和前后十秒。可解码的音频展示按实际音量采样的波形。格式或编码无法打开时，可另存原件。
@@ -75,4 +82,4 @@ xcrun simctl launch booted org.littlecase.mobile
 - [分享扩展](../../ios/Share/ShareViewController.swift)处理系统提供的文本、网页和文件。[小组件](../../ios/Widget/RecentWidget.swift)使用最近条目生成时间线及按标识打开的链接。推送与跳转由[应用入口](../../ios/App/LittleCaseApp.swift)处理。
 - [APNs 服务](../../server/push.mjs)按新增条目发送通用提醒，不发送报告、任务、文件名、正文或配对凭据。推送令牌在设备关闭提醒或撤销时清除。通知失败不影响条目发布。配置见[服务手册](../service/operations.md)。
 
-开发验证与正式分发分开记录。模拟器构建不能证明真机签名、系统分享入口、锁屏推送、主屏幕刷新或商店分发可用，详见 [0.4.0 验证记录](../planning/ios-viewer-release.md)、[0.3.0 验证记录](../planning/ios-room-release.md)和[初版验证记录](../planning/verification.md)。
+开发验证与正式分发分开记录。模拟器构建不能证明真机签名、系统分享入口、锁屏推送、主屏幕刷新或商店分发可用，详见 [0.5.0 源码验证记录](../planning/ios-room-05.md)、[0.4.0 验证记录](../planning/ios-viewer-release.md)、[0.3.0 验证记录](../planning/ios-room-release.md)和[初版验证记录](../planning/verification.md)。
