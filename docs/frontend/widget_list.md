@@ -18,6 +18,8 @@ Windows [设置中的检查更新行](../../web/src/windows/Preferences.tsx)从 
 
 Windows [WebView2 宿主](../../desktop/webview/Program.cs)通过[文档桥接](../../desktop/webview/bridge.js)向两个独立页面提供对应操作。托盘与普通窗口切换由[窗口控制](../../desktop/webview/Panel.cs)负责，收发和管理继续复用[现有部署逻辑](../../desktop/setup.mjs)与[传输接口](../../desktop/transport.mjs)。
 
+[面板快捷键](./desktop.md#面板快捷键)复用 [Windows 偏好设置](../../web/src/windows/Preferences.tsx)的开关样式。仅收件箱桥接可查询或设置开关，固定组合和注册生命周期由[本机宿主](../../desktop/webview/PanelHotkey.cs)管理。
+
 Windows [托盘收件箱](../../web/src/windows/WindowsRoom.tsx)仅在 Windows 桥接可用且完成配对时挂载。[Box 与历史](../../web/src/windows/Feed.tsx)复用 [Timeline](../../web/src/Timeline.tsx) 的查询与分页，[输入栏](../../web/src/windows/Composer.tsx)复用 [Transfers](../../web/src/Transfers.tsx) 的上传队列。[文件和文本详情](../../web/src/windows/Reader.tsx)、[图片阅读器](../../web/src/windows/Picture.tsx)共用[面板操作](../../web/src/windows/RoomActions.tsx)，Agent 继续使用 [Detail](../../web/src/Detail.tsx) 的图表、附件和表单。[本机偏好](../../web/src/windows/Preferences.tsx)与 iPhone 共用 [18 款动物头像及应用标志](../../ios/App/Assets.xcassets)。添加头像时同步维护 Swift 枚举、Windows 选项和[宿主偏好白名单](../../desktop/webview/Native.cs)，保留旧键。
 
 收件箱与[私有管理页](../service/console.md)沿用已确认的交互预览。[收件箱入口](../../web/src/main.tsx)及[收件箱样式](../../web/src/inbox.css)与独立的[管理入口](../../control/ui/index.js)和[管理样式](../../control/ui/console.css)分开。二者共享[配对二维码绘制逻辑](../../web/src/pairingQR.ts)，仅用于展示当前窗口签发的一次性码。设备授权、文件规则确认、扫码视图均为业务专用，未引入通用组件。

@@ -14,7 +14,7 @@ G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以
 - [iPhone 0.5.0 分组与缓存边界、验证范围和回退](../planning/ios-room-05.md)
 - [iPhone 0.4.0 构建、阅读器验证与回退](../planning/ios-viewer-release.md)
 - [iPhone 0.3.0 的 room、历史、文件预览与服务端 0.5.0 验证](../planning/ios-room-release.md)
-- [Windows 托盘与 Box 交互](../frontend/inbox-preview.md#windows-托盘面板)、[窗口行为与复制边界](../frontend/desktop.md#windows-托盘与剪贴板)、[0.4.0 验证及回退](../planning/windows-room-04.md)
+- [Windows 托盘与 Box 交互](../frontend/inbox-preview.md#windows-托盘面板)、[面板快捷键](../frontend/desktop.md#面板快捷键)、[窗口行为与复制边界](../frontend/desktop.md#windows-托盘与剪贴板)、[0.4.0 验证及回退](../planning/windows-room-04.md)
 - [Windows 0.3.1 统一入口、服务端 0.4.0 部署与回退验证](../planning/unified-release.md)
 - [服务端 0.3.0 默认关闭 Web 入口、Windows 0.2.1 配对诊断与回滚](../planning/api-desktop-release.md)
 - [VPS 私有管理、设备授权、存储与审计](../service/console.md)，含[0.2.0 部署验证和回滚](../planning/console-release.md)

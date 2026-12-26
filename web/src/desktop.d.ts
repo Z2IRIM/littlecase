@@ -6,6 +6,7 @@ type SetupResult={
   hours?:number;mb?:number;policy?:{hours:number;mb:number};packages?:string[]
 }
 type WindowCommand='room'|'setup'|'pin'|'hide'|'minimize'|'maximize'|'close'|'picking'|'picked'
+type PanelHotkeyState={enabled:boolean;error:string|null}
 interface Window {
   littlecase?: {
     rates?():Promise<import('./windows/RateMeter').Rates>
@@ -13,6 +14,7 @@ interface Window {
     release?(op:string):Promise<import('./windows/UpdatePanel').Release>
     onRelease?(callback:(state:import('./windows/UpdatePanel').Release)=>void):()=>void
     panel?(name:WindowCommand):Promise<boolean|undefined>
+    panelHotkey?(enabled?:boolean):Promise<PanelHotkeyState>
     copyImage?(bytes:Uint8Array):Promise<boolean>
     onPanelShow?(callback:()=>void):()=>void
     onPanelEdge?(callback:(edge:'top'|'bottom')=>void):()=>void

@@ -162,6 +162,7 @@
 #root .win-room .lw-set {background:var(--tile);border-radius:18px;overflow:hidden}
 #root .win-room .lw-option {width:100%;display:flex;text-align:left;align-items:center;justify-content:flex-start;gap:14px;min-height:56px;padding:10px 17px}
 #root .win-room .lw-set>.lw-option+.lw-option {border-top:1px solid var(--hair)}
+#root .win-room #lw-hotkey-error {padding:0 var(--lw-pad) 12px;border-bottom:1px solid var(--hair);font-size:13px;color:var(--cap)}
 #root .win-room .lw-option>.lw-i:first-child,#root .win-room .lw-action {color:var(--tint)}
 #root .win-room .lw-option>.lw-i:last-child {color:var(--cap);width:15px}
 #root .win-room .lw-tail {margin-left:auto;color:var(--cap);font-size:13px}

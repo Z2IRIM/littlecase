@@ -54,6 +54,48 @@ export function Avatar({name}:{name:string}){
   return <img className="lw-user" src={artwork.get(name)} alt=""/>
 }
 
+// Show the host's saved preference and any registration failure, including after management closes.
+function PanelHotkeyOption(){
+  const [state,setState]=useState<PanelHotkeyState>()
+  const [saving,setSaving]=useState(false)
+  const [failure,setFailure]=useState('')
+  const host=window.littlecase
+  const hotkey=host?.panelHotkey
+  useEffect(()=>{
+    if(!host||!hotkey)return
+    let active=true
+    // Recheck ownership when returning from the separate management window.
+    const read=async()=>{
+      try{
+        const current=await hotkey()
+        if(active){setState(current);setFailure('')}
+      }catch{if(active)setFailure('无法读取面板快捷键设置。')}
+    }
+    void read()
+    const off=host.onManagementClose(read)
+    return ()=>{active=false;off()}
+  },[host,hotkey])
+  // A conflict must not appear as a successful change.
+  async function change(enabled:boolean){
+    if(!hotkey||saving)return
+    setSaving(true)
+    try{setState(await hotkey(enabled));setFailure('')}
+    catch{setFailure('无法保存面板快捷键设置。')}
+    finally{setSaving(false)}
+  }
+  if(!hotkey)return null
+  const error=failure||state?.error
+  return <>
+    <label className="lw-option" title="按 Ctrl + Space 显示或收起面板">
+      <Icon name="keyboard"/><span>面板快捷键</span><span className="lw-tail">Ctrl + Space</span>
+      <input type="checkbox" checked={state?.enabled??false} disabled={!state||saving}
+        aria-label="Ctrl + Space 显示或收起面板" aria-describedby={error?'lw-hotkey-error':undefined}
+        onChange={e=>void change(e.target.checked)}/>
+    </label>
+    {error&&<div id="lw-hotkey-error" role="status">{error}</div>}
+  </>
+}
+
 // Keep administrative entries gated by the host's existing capability checks.
 export function Preferences({session,online,desktop,open,manage,migrate,notice,value,count,update}:{
   update?:string
@@ -89,6 +131,7 @@ export function Preferences({session,online,desktop,open,manage,migrate,notice,v
       {row('sun','外观',themes[value.theme as keyof typeof themes],()=>open('appearance'))}
       <label className="lw-option"><Icon name="bell"/>新内容提醒<span className="lw-tail"/>
         <input type="checkbox" checked={alerts??false} disabled={alerts===undefined} onChange={notify}/></label>
+      <PanelHotkeyOption/>
       {row('history','文件规则',session.policy.hours+' 小时 · '+session.policy.mb+' MB',()=>open('rules'))}
     </div>
     {update&&<><h3 className="lw-group-title">应用</h3><div className="lw-set">

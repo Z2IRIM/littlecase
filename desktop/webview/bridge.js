@@ -68,6 +68,7 @@
   }
   window.littlecase=Object.freeze({
     rates:()=>invoke('rates'),release:op=>invoke('release',op),panel:name=>invoke('panel',name),
+    panelHotkey:enabled=>enabled===undefined?invoke('panel-hotkey'):invoke('panel-hotkey',enabled),
     instance:()=>invoke('instance'),setup:request=>invoke('setup',request),management:()=>invoke('management'),
     save:(id,name)=>invoke('save',id,name),copy:text=>invoke('copy',text),copyImage,
     reminders:value=>invoke('reminders',value),notify:id=>invoke('notify',id),

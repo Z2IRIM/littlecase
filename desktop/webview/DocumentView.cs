@@ -16,7 +16,7 @@ internal sealed class DocumentView : WebView2
     private readonly Action failed;
     private const string Headers="Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n"+
         "Content-Security-Policy: default-src 'none'; base-uri 'none'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'none'\r\n";
-    private static readonly string[] AppOps=["rates","release","panel","copy","appearance","instance","setup","management","save","reminders","notify"];
+    private static readonly string[] AppOps=["rates","release","panel","panel-hotkey","copy","appearance","instance","setup","management","save","reminders","notify"];
     private static readonly string[] AdminOps=["manage","copy-grant","exit-management"];
 
     // Use different origins and command sets. The privileged renderer never shares the inbox API.

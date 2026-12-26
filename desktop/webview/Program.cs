@@ -70,6 +70,7 @@ internal sealed partial class Shell : Form
             CenterToScreen();
             await backend.Start();
             remind=File.Exists(reminders)&&File.ReadAllText(reminders)=="on";
+            LoadPanelHotkey();
             environment=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Backend.Local,"WebView2"));
             if(stopping)return;
             app=new DocumentView(backend,false,AppCall,Unavailable){Dock=DockStyle.Fill};
@@ -177,6 +178,7 @@ internal sealed partial class Shell : Form
         }catch{ /* The backend may already have exited. */ }
         finally{checking=false;}
         stopping=true;
+        ReleasePanelHotkey();
         tray.Visible=false;
         Hide();
         blur.Dispose();

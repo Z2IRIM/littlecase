@@ -17,6 +17,15 @@ internal sealed partial class Shell
         base.OnHandleCreated(e);
         if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))
             _=DwmSetWindowAttribute(Handle,DwmwaWindowCornerPreference,DwmwcpRound,sizeof(int));
+        RestorePanelHotkey();
+    }
+
+    // ShowInTaskbar can destroy the old window before the form itself is disposed.
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        ReleasePanelHotkey();
+        hotkeyWindow=0;
+        base.OnHandleDestroyed(e);
     }
 
     private readonly NotifyIcon tray=new();
@@ -144,9 +153,11 @@ internal sealed partial class Shell
             normal=Bounds;
             MinimumSize=Size.Empty;
             ShowInTaskbar=false;
+            RestorePanelHotkey();
             TopMost=pinned;
             Locate(null);
         }else{
+            ReleasePanelHotkey();
             TopMost=false;
             ShowInTaskbar=true;
             MinimumSize=new Size(Px(320),Px(440));
@@ -183,9 +194,13 @@ internal sealed partial class Shell
         return null;
     }
 
-    // Preserve taskbar space on maximize and recompute panel bounds on display changes.
+    // Handle this panel's registered shortcut and the usual window layout messages.
     protected override void WndProc(ref Message m)
     {
+        if(m.Msg==WmHotkey&&m.WParam==PanelHotkeyId){
+            TogglePanelFromHotkey(m.HWnd);
+            return;
+        }
         if(m.Msg==0x0112 && (m.WParam.ToInt64()&0xfff0)==0xf030){
             if(flyout)return;
             MaximizedBounds=Screen.FromControl(this).WorkingArea;

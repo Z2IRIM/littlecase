@@ -151,6 +151,7 @@ internal sealed partial class Shell
     {
         switch(op){
             case "panel":return PanelCommand(args[0].GetString()!);
+            case "panel-hotkey":return PanelHotkey(args);
             case "management":return await ShowManagement();
             case "appearance":Preferences.Save(args[0].GetString()!);return true;
             case "copy":

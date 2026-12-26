@@ -14,6 +14,7 @@ export function Symbols(){
   },[])
   return <svg aria-hidden="true" width="0" height="0" className="lw-symbols">
     <defs>
+      <symbol id="lw-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></symbol>
       <symbol id="lw-chat" viewBox="0 0 24 24"><path d="M6.5 19 3 21l.9-5A9 9 0 0 1 2 10.8C2 5.9 6.5 2.6 12 2.6s10 3.3 10 8.2-4.5 8.6-10 8.6a14 14 0 0 1-5.5-.4Z"/><path strokeWidth="2.6" d="M7.5 11h.01M12 11h.01M16.5 11h.01"/></symbol>
       <symbol id="lw-history" viewBox="0 0 24 24"><path d="M3 10a9.25 9.25 0 1 1 .9 6.5M3 5v5h5M12 7v5l3.4 2"/></symbol>
       <symbol id="lw-gear" viewBox="0 0 24 24"><path d="m10 2-.6 2.2-2.1 1.3-2.3-.6-2 3.5 1.7 1.7v3.5L3 15.4l2 3.5 2.3-.6 2.1 1.3.6 2.3h4l.6-2.3 2.1-1.3 2.3.6 2-3.5-1.7-1.8v-3.5L21 8.4l-2-3.5-2.3.6-2.1-1.3L14 2z"/><circle cx="12" cy="12" r="3.6"/></symbol>
