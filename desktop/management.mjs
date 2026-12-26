@@ -1,10 +1,10 @@
-import {WebContentsView,ipcMain,clipboard} from 'electron'
+import {WebContentsView,ipcMain,clipboard,app,dialog} from 'electron'
 import {fileURLToPath} from 'node:url'
 import {Setup,safeError} from './setup.mjs'
 
 const commands=new Set(['status','issue','cancel','revoke','reset','policy','cleanup','start','restart','check'])
 const entry=new URL('../control/ui/dist/index.html',import.meta.url)
-let session,view,changing=false
+let session,view,owner,changing=false
 
 // A separate local renderer keeps privileged controls out of the inbox document.
 function trusted(event){
@@ -17,7 +17,7 @@ function dismiss(){
   if(!view)return
   const old=view
   view=null
-  const window=session.window
+  const window=owner
   if(!window.isDestroyed()){
     window.contentView.removeChildView(old)
     window.emit('management-mode',false)
@@ -31,7 +31,7 @@ function dismiss(){
 // Resize the private child view with the host window, including narrow desktop layouts.
 function resize(){
   if(!view)return
-  const [width,height]=session.window.getContentSize()
+  const [width,height]=owner.getContentSize()
   const y=process.platform==='win32'?34:0
   view.setBounds({x:0,y,width,height:height-y})
 }
@@ -52,8 +52,8 @@ export async function showManagement(){
   page.session.setPermissionCheckHandler(()=>false)
   page.session.setPermissionRequestHandler((_w,_p,done)=>done(false))
   page.once('render-process-gone',()=>{if(view===panel)dismiss()})
-  session.window.emit('management-mode',true)
-  session.window.contentView.addChildView(panel)
+  owner.emit('management-mode',true)
+  owner.contentView.addChildView(panel)
   resize()
   try{await page.loadURL(entry.href);page.focus();return true}
   catch{if(view===panel)dismiss();return false}
@@ -83,7 +83,16 @@ ipcMain.handle('exit-management',event=>{
 
 // Bind the privileged view to exactly one window and its existing local IPC gate.
 export function setupWindow(window){
-  session=new Setup(window)
+  owner=window
+  session=new Setup({
+    userData:app.getPath('userData'),readText:()=>clipboard.readText(),
+    progress:step=>{if(!window.isDestroyed())window.webContents.send('setup-progress',step)},
+    // Keep the selected private key path inside the privileged process.
+    async chooseKey(){
+      const result=await dialog.showOpenDialog(window,{title:'选择 SSH 私钥',properties:['openFile']})
+      if(!result.canceled)return result.filePaths[0]
+    }
+  })
   window.on('resize',resize)
   window.on('close',event=>{
     if(changing||session.busy)event.preventDefault()

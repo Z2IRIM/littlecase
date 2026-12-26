@@ -1,4 +1,3 @@
-import {dialog,clipboard,app} from 'electron'
 import {readFileSync,writeFileSync,renameSync,unlinkSync,mkdirSync} from 'node:fs'
 import {join,basename} from 'node:path'
 import {randomUUID} from 'node:crypto'
@@ -59,9 +58,9 @@ async function diagnose(value){
 }
 
 // Parse only the exact invitation format; do not expose unrelated clipboard content.
-async function paste(){
+async function paste(readText){
   try {
-    const raw=await clipboard.readText()
+    const raw=await readText()
     ensure(raw.length<1024)
     const value=JSON.parse(raw)
     ensure(value.littlecase===1&&typeof value.origin==='string'&&typeof value.code==='string'&&/^[a-f0-9]{32}$/i.test(value.code))
@@ -71,10 +70,11 @@ async function paste(){
 
 // Manage a single verified VPS per desktop, independent of ordinary inbox authentication.
 export class Setup {
-  constructor(window){
-    this.window=window
+  // Keep the deployment and trust rules independent of the desktop window framework.
+  constructor(host){
+    this.host=host
     this.importCandidate=!!instance()
-    this.root=join(app.getPath('userData'),'management')
+    this.root=join(host.userData,'management')
     this.pending=join(this.root,'pending.json')
     this.profile=metadata(join(this.root,'admin.json'))
     this.deferred=metadata(this.pending)
@@ -94,7 +94,7 @@ export class Setup {
   }
   // Forward only a fixed stage identifier, with no server diagnostics.
   progress=step=>{
-    if(!this.window.isDestroyed())this.window.webContents.send('setup-progress',step)
+    this.host.progress(step)
   }
   close(){this.channel?.close();this.channel=null}
   // Keep SSH independent of the availability of the public API.
@@ -195,11 +195,11 @@ export class Setup {
     this.busy=true
     try{
       switch(input?.op){
-        case 'paste':return await paste()
+        case 'paste':return await paste(this.host.readText)
         case 'diagnose':return await diagnose(input.origin)
         case 'key':{
-          const result=await dialog.showOpenDialog(this.window,{title:'选择 SSH 私钥',properties:['openFile']})
-          if(!result.canceled)this.key=result.filePaths[0]
+          const key=await this.host.chooseKey()
+          if(key)this.key=key
           return {ok:true,label:basename(this.key)}
         }
         case 'check':{

@@ -32,7 +32,7 @@
 
 ## 维护入口
 
-- [桌面管理视图](../../desktop/management.mjs)使用独立的本地 [WebContentsView](https://www.electronjs.org/docs/latest/api/web-contents-view) 和临时分区，限制导航、IPC 来源和命令集合。[界面](../../control/ui/index.js)用服务器状态渲染，管理资源与收件箱分开构建。[管理通道](../../desktop/channel.mjs)按顺序请求，重新连接先匹配实例。
+- Windows 0.8.0 使用[独立的 WebView2 控制器](../../desktop/webview/DocumentView.cs)加载内置管理页。[后台进程](../../desktop/webview/backend.mjs)通过私有管道接收命令，管理操作仍经 SSH。回环 HTTP 不提供管理接口。macOS 的[管理视图](../../desktop/management.mjs)使用独立 WebContentsView 和临时分区。两端都限制导航、消息来源和命令集合。[界面](../../control/ui/index.js)用服务器状态渲染，管理资源与收件箱分开构建。[管理通道](../../desktop/channel.mjs)按顺序请求，重新连接先匹配实例。
 - [VPS 宿主控制器](../../control/host.py)通过标准输入接收限长请求，管理容器、停服锁及健康检查。[数据操作](../../control/worker.mjs)和[存储统计](../../control/storage.mjs)降权执行。应用容器不挂载 Docker 套接字。管理代码和启动器只能由系统管理员写入。
 - [向导](../../desktop/setup.mjs)维护已核实的本机管理配置与未完成的安装，[部署程序](../../control/provision.py)执行检查、初装、继续与升级。SSH 连接配置和已固定的主机公钥由[主进程](../../desktop/ssh.mjs)读取。私钥留在原处，密码只交给本机 OpenSSH。
 - 构建与安装使用[统一桌面包](../frontend/desktop.md)。[旧独立管理端](../planning/console-release.md)仅供迁移与回退参考。管理电脑尚未配对时，可用「连接本机」重新配对当前管理电脑。

@@ -1,4 +1,4 @@
-"""Assemble an offline desktop archive using only a pinned, verified Electron ZIP."""
+"""Assemble a verified WebView2 Windows archive or an Electron macOS archive."""
 import argparse
 import hashlib
 import json
@@ -18,19 +18,16 @@ RUNTIME = MANIFEST["devDependencies"]["electron"]
 VERSION = MANIFEST["version"]
 
 
-def copy_runtime(archive, output, mac):
+def copy_mac(archive, output):
     """Retain Electron resources, file permissions and framework symlinks."""
     for item in archive.infolist():
         name = item.filename
         if name.endswith("default_app.asar") or name.endswith("electron.d.ts"):
             continue
-        if mac:
-            if name.startswith("Electron.app/"):
-                name = name.replace("Electron.app/", "LittleCase.app/", 1)
-            if name.startswith("LittleCase.app/Contents/_CodeSignature/"):
-                continue
-        else:
-            name = "LittleCase/" + ("LittleCase.exe" if name == "electron.exe" else name)
+        if name.startswith("Electron.app/"):
+            name = name.replace("Electron.app/", "LittleCase.app/", 1)
+        if name.startswith("LittleCase.app/Contents/_CodeSignature/"):
+            continue
         with archive.open(item) as stream:
             item.filename = name
             if name == "LittleCase.app/Contents/Info.plist":
@@ -43,6 +40,27 @@ def copy_runtime(archive, output, mac):
                     shutil.copyfileobj(stream, dest, 1024 * 1024)
 
 
+def copy_windows(archive, output, cache):
+    """Include the self-contained WebView2 host and only the pinned JS runtime and licenses."""
+    exe = cache/"native/LittleCase.exe"
+    check = subprocess.check_output(["powershell.exe", "-NonInteractive", "-NoProfile", "-Command",
+                                     "(Get-Item -LiteralPath $env:LC_BUILD_EXE).VersionInfo.ProductVersion"],
+                                    env={**os.environ,"LC_BUILD_EXE":str(exe.resolve())},text=True)
+    if check.strip().split("+")[0] != VERSION:
+        raise SystemExit("Windows host version mismatch")
+    output.write(exe,"LittleCase/LittleCase.exe")
+    for part in ("node.exe","LICENSE"):
+        with archive.open("node-v24.24.0-win-x64/"+part) as src, output.open("LittleCase/runtime/"+part,"w") as dest:
+            shutil.copyfileobj(src,dest)
+    home=Path(os.environ.get("NUGET_PACKAGES",Path.home()/".nuget/packages"))
+    packages={"microsoft.netcore.app.runtime.win-x64/10.0.16":["LICENSE.TXT","THIRD-PARTY-NOTICES.TXT"],
+              "microsoft.windowsdesktop.app.runtime.win-x64/10.0.16":["LICENSE"],
+              "microsoft.web.webview2/1.0.3719.77":["LICENSE.txt","NOTICE.txt"]}
+    for name,licenses in packages.items():
+        for filename in licenses:
+            output.write(home/name/filename,"LittleCase/licenses/"+name.split("/")[0]+"-"+filename)
+
+
 def bundle(output, mac):
     """Ship the local renderer, native bridge, vault, license and platform installation entry."""
     app = "LittleCase.app/Contents/Resources/app/" if mac else "LittleCase/resources/app/"
@@ -50,13 +68,17 @@ def bundle(output, mac):
     service = json.loads((ROOT/"package.json").read_text(encoding="utf8"))
     manifest.update(main="desktop/main.mjs", productName="LittleCase", serviceVersion=service["version"])
     output.writestr(app+"package.json", json.dumps(manifest, ensure_ascii=False))
-    files = ["desktop/main.mjs", "desktop/transport.mjs", "desktop/preload.cjs", "plugin/vault.mjs", "LICENSE"]
-    files += ["desktop/"+name+".mjs" for name in ("setup","channel","ssh","management","panel",
-                                                "inbox-cache","transfer-meter","transfer-stream","updates","update-release")]
-    files.append("desktop/update-key.json")
-    if not mac:
-        files.append("ios/App/Assets.xcassets/AppIcon.appiconset/LittleCase.png")
-    files += ["control/"+name for name in ("preload.cjs","entry.py","host.py","provision.py","worker.mjs","storage.mjs")]
+    files = ["desktop/transport.mjs", "plugin/vault.mjs", "LICENSE"]
+    files += ["desktop/"+name+".mjs" for name in ("setup","channel","ssh","inbox-cache","transfer-meter",
+                                                "transfer-stream","updates","update-release")]
+    files += ["desktop/update-key.json"]
+    if mac:
+        files += ["desktop/main.mjs","desktop/preload.cjs","desktop/management.mjs","desktop/panel.mjs","control/preload.cjs"]
+    else:
+        # Older signed updaters require desktop/main.mjs as the package entry point.
+        output.writestr(app+"desktop/main.mjs","import './webview/backend.mjs'\n")
+        files += ["desktop/webview/backend.mjs","desktop/webview/stream.mjs"]
+    files += ["control/"+name for name in ("entry.py","host.py","provision.py","worker.mjs","storage.mjs")]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"server").glob("*.mjs")]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"control/ui/dist").rglob("*") if p.is_file()]
     if "control/ui/dist/index.html" not in files:
@@ -99,17 +121,24 @@ def main():
     parser.add_argument("platform", choices=["win32-x64", "darwin-arm64", "darwin-x64"])
     parser.add_argument("cache", type=Path)
     args = parser.parse_args()
-    artifact = f"electron-v{RUNTIME}-{args.platform}.zip"
+    mac = args.platform.startswith("darwin")
+    if mac:
+        artifact = f"electron-v{RUNTIME}-{args.platform}.zip"
+        expected = json.loads((DESKTOP/"node_modules/electron/checksums.json").read_text(encoding="utf8"))[artifact]
+    else:
+        artifact = "node-v24.24.0-win-x64.zip"
+        expected = "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
     source = args.cache / artifact
-    expected = json.loads((DESKTOP/"node_modules/electron/checksums.json").read_text(encoding="utf8"))[artifact]
     with source.open("rb") as data:
         if hashlib.file_digest(data, "sha256").hexdigest() != expected:
             raise SystemExit("Unverified runtime")
-    mac = args.platform.startswith("darwin")
     target = ROOT / "release" / f"LittleCase-{VERSION}-{args.platform}.zip"
     target.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(source) as archive, zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as output:
-        copy_runtime(archive, output, mac)
+        if mac:
+            copy_mac(archive, output)
+        else:
+            copy_windows(archive, output, args.cache)
         bundle(output, mac)
     with zipfile.ZipFile(target) as archive:
         if archive.testzip() is not None:
