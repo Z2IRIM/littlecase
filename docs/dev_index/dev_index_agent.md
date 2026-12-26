@@ -7,7 +7,7 @@ G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以
 - [服务端 0.9.0 与 Windows 0.7.0 移除数据备份、原件到期清理及兼容边界](../planning/expiry-09.md)
 - [私有服务运行、配对、存储和维护](../service/operations.md)
 - 每次交付 iPhone 或 Windows 稳定版，默认[发布到私有更新源并回读验收](../service/operations.md#发布客户端稳定版)。另见 [Windows 首次安装与更新](../frontend/desktop.md#windows-客户端更新)、[双端发布验证和回退](../planning/client-updates.md)。
-- [两端常驻传输速率与缓存规则](../frontend/inbox-preview.md#传输速率与本地缓存)、[跨启动缓存及两端验证](../planning/transfer-cache.md)、[iPhone 冷启动缩略图](../planning/transfer-cache.md#iphone-冷启动缩略图)
+- [两端常驻速率表、单位进位与缓存规则](../frontend/inbox-preview.md#传输速率与本地缓存)、[跨启动缓存及两端验证](../planning/transfer-cache.md)、[iPhone 冷启动缩略图](../planning/transfer-cache.md#iphone-冷启动缩略图)
 - [服务端 0.7.0 可选通知发布](../service/operations.md#外部通知发布)、[接入验证与回退](../planning/pushhub-07.md)
 - [iPhone 0.7.1 短传输、并发复用与更新入口](../planning/transfer-cache.md#iphone-071)、[iPhone 检查更新与 SideKite 交接](../frontend/ios.md#检查更新)、[私有更新源发布](../service/operations.md#发布-iphone-更新)和 [0.6.0 验证与回退](../planning/ios-update-06.md)
 - [iPhone 0.5.0 头像、相册多选直发、照片堆与全屏交互](../frontend/inbox-preview.md#iphone-交互定稿)

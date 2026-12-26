@@ -7,7 +7,7 @@
 #root .win-room .lw-head .lw-dot {position:absolute;right:3px;top:3px;box-shadow:0 0 0 2px var(--bg);pointer-events:none;z-index:1}
 #root .win-room .lw-head .lw-meter {
   display:grid;width:98px;height:44px;margin-left:auto;padding-inline:6px;align-content:center;
-  grid-template-columns:14px minmax(0,1fr) 28px;grid-template-rows:repeat(2,17px);gap:0 4px;
+  grid-template-columns:28px 28px 14px;grid-template-rows:repeat(2,17px);gap:0 4px;
   color:var(--cap);border-radius:11px;font-variant-numeric:tabular-nums;
 }
 #root .win-room .lw-meter:hover {background:var(--hover)}

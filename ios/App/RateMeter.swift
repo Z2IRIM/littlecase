@@ -8,11 +8,24 @@ private extension FileTraffic.Direction {
     var name: String { self == .up ? "上传" : "下载" }
 }
 
-// Format file payloads in the same decimal units as the server's limits.
+private let rateUnits = ["B/s","KB/s","MB/s","GB/s","TB/s","PB/s","EB/s"]
+
+// Promote before rounding to 1000 and keep at most three digits, including decimals.
 private func rate(_ bytes:Int64) -> (String,String) {
-    if bytes >= 1_000_000 { return (String(format:"%.2f",Double(bytes)/1e6),"MB/s") }
-    if bytes > 0 && bytes < 1000 { return (String(bytes),"B/s") }
-    return (String(Int((Double(bytes)/1000).rounded())),"KB/s")
+    guard bytes > 0 else { return ("0","KB/s") }
+    let speed = Double(bytes)
+    var unit = 0
+    var divisor = 1.0
+    while unit < rateUnits.count-1 && speed >= 999.5 * divisor {
+        divisor *= 1000
+        unit += 1
+    }
+    var scale = 1.0
+    if unit > 0 && speed < 100 * divisor {
+        scale = speed < 10 * divisor ? 100 : 10
+    }
+    let rounded = (speed / (divisor / scale)).rounded() / scale
+    return (String(format:"%g",rounded),rateUnits[unit])
 }
 
 struct RateButton: View {
@@ -29,17 +42,17 @@ struct RateButton: View {
                     ForEach(Direction.allCases,id:\.self) { dir in
                         let reading = rate(latest[dir])
                         HStack(spacing:3) {
-                            Image(systemName:dir.arrow).foregroundStyle(dir.color).fontWeight(.bold)
-                                .frame(width:13)
                             Text(reading.0).monospacedDigit().fontWeight(.semibold)
                                 .foregroundStyle(Color.primary).minimumScaleFactor(0.75)
-                                .frame(width:42,alignment:.trailing)
+                                .frame(width:28,alignment:.trailing)
                             Text(reading.1).frame(width:32,alignment:.leading)
+                            Image(systemName:dir.arrow).foregroundStyle(dir.color).fontWeight(.bold)
+                                .frame(width:13)
                         }.font(.system(size:11.5)).frame(height:16)
                     }
                 }
                 .foregroundStyle(RoomStyle.caption)
-                .lineLimit(1).frame(height:44).fixedSize().contentShape(Rectangle())
+                .lineLimit(1).frame(width:93,height:44).fixedSize().contentShape(Rectangle())
             }
             .buttonStyle(RoomPress()).accessibilityLabel("传输速率")
             .accessibilityValue(Direction.allCases.map { dir in

@@ -8,6 +8,7 @@ type Job={direction:Direction;id:string;name:string;fileId?:string;operation?:st
 export type Rates={live?:Record<Direction,number>;history:Array<Record<Direction|'age',number>>;jobs:Job[]}
 const directions:Direction[]=['up','down']
 const names={up:'上传',down:'下载'}
+const rateUnits=['B/s','KB/s','MB/s','GB/s','TB/s','PB/s','EB/s']
 
 // Refresh on stream changes or when reopening the tray. Older hosts only support polling.
 export function useRates(){
@@ -47,12 +48,19 @@ export function useRates(){
   return rates
 }
 
-// Match the service's decimal MB quota, including during very slow transfers.
-function rate(bytes:number){
-  if(bytes>=1e9)return [+(bytes/1e9).toFixed(2),'GB/s']
-  if(bytes>=1e6)return [+(bytes/1e6).toFixed(bytes>=1e8?0:bytes>=1e7?1:2),'MB/s']
-  if(bytes>0&&bytes<1000)return [Math.round(bytes),'B/s']
-  return [Math.round(bytes/1000),'KB/s']
+// Promote before rounding to 1000 and keep at most three digits, including decimals.
+function rate(bytes:number):[number,string]{
+  if(bytes<0.5)return [0,'KB/s']
+  let unit=0,divisor=1
+  while(unit<rateUnits.length-1&&bytes>=999.5*divisor){
+    divisor*=1000
+    unit++
+  }
+  let scale=1
+  if(unit>0&&bytes<100*divisor){
+    scale=bytes<10*divisor?100:10
+  }
+  return [Math.round(bytes/(divisor/scale))/scale,rateUnits[unit]]
 }
 
 // Use a shared scale for both directions and leave the unused early interval empty.
@@ -94,7 +102,9 @@ function Reading({rates,dir,compact=false}:{rates:Rates;dir:Direction;compact?:b
   const speed=rates.live?.[dir]??(last&&last.age<2?last[dir]:0)
   const [value,unit]=rate(speed)
   return <span data-speed={dir} className="lw-reading">
-    <span><Icon name="arrow"/>{!compact&&names[dir]}</span><b>{value}</b><small>{unit}</small>
+    {!compact&&<span><Icon name="arrow"/>{names[dir]}</span>}
+    <b>{value}</b><small>{unit}</small>
+    {compact&&<Icon name="arrow"/>}
   </span>
 }
 
