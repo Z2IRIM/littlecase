@@ -36,6 +36,17 @@ enum ImageSamples {
     // Parse the actual bytes, respecting EXIF orientation and a fixed maximum pixel dimension.
     static func sample(_ url: URL, limit: Int) async -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL,[kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
+        return sample(source,limit:limit)
+    }
+
+    // Restore only preview pixels from authenticated cache bytes, without a plaintext file.
+    static func sample(_ data:Data, limit:Int) async -> UIImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData,[kCGImageSourceShouldCache:false] as CFDictionary) else { return nil }
+        return sample(source,limit:limit)
+    }
+
+    // Use identical orientation and downsampling for both sources.
+    private static func sample(_ source:CGImageSource, limit:Int) -> UIImage? {
         let options: [CFString:Any] = [kCGImageSourceCreateThumbnailFromImageAlways:true,
             kCGImageSourceCreateThumbnailWithTransform:true,kCGImageSourceThumbnailMaxPixelSize:limit,
             kCGImageSourceShouldCacheImmediately:true]
@@ -96,8 +107,9 @@ struct PictureSample: View {
         }
         .accessibilityLabel(file.name)
         .onReceive(inbox.cache.imageChanged) { id in
-            guard id == file.id, !waiting else { return }
+            guard id == file.id else { return }
             loaded = inbox.cache.image(file)
+            waiting = inbox.cache.downloading(file)
         }
         .task(id:file) { await load() }
         .task(id:file.expires) {
@@ -121,7 +133,8 @@ struct PictureSample: View {
                     if waiting { ProgressView() } else { Image(systemName:"photo") }
                     VStack(alignment:.leading,spacing:4) {
                         Text(file.name).lineLimit(1).truncationMode(.middle).font(.subheadline)
-                        Text(file.availability).font(.caption).foregroundStyle(.secondary)
+                        Text(inbox.cache.missing(file) && file.available ? "原件不可用" : file.availability)
+                            .font(.caption).foregroundStyle(.secondary)
                     }
                 }.padding(12).frame(width:PhotoLayout.width,height:height)
                     .background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:18))
@@ -144,15 +157,19 @@ struct PictureSample: View {
         .clipShape(RoundedRectangle(cornerRadius:compact ? 12 : 7))
     }
 
-    // The only asynchronous change is to the pixels. Never reset a hit or drive scrolling.
+    // Join pending validation even if another visible row has already restored a sample.
     private func load() async {
-        guard preload, thumbnail == nil, file.autoSample, let api = inbox.client else { return }
-        waiting = true
+        loaded = inbox.cache.image(file)
+        expired = !file.available
+        guard preload, file.autoSample, let api = inbox.client else { return }
+        waiting = inbox.cache.downloading(file)
         defer { waiting = false }
         do {
             let image = try await inbox.cache.thumbnail(file,api:api)
-            guard !Task.isCancelled, file.available, inbox.client?.device.device.id == api.device.device.id else { return }
-            withAnimation(reduced ? nil : .easeOut(duration:0.16)) { loaded = image }
+            guard !Task.isCancelled, file.available, inbox.client?.traffic === api.traffic else { return }
+            if loaded !== image {
+                withAnimation(reduced ? nil : .easeOut(duration:0.16)) { loaded = image }
+            }
         } catch {
             if !Task.isCancelled, inbox.client?.device.device.id == api.device.device.id,
                (try? Connection.current()) == nil { inbox.report(error) }

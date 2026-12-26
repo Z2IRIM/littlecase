@@ -33,6 +33,8 @@ import Combine
         var task: Task<Void,Never>?
         var readers: [UUID:Reader] = [:]
         var bytes: Int64 = 0
+        var preview: UIImage?
+        var downloading = false
 
         // Complete all remaining readers exactly once, even if the network finishes late.
         func finish(_ result: Result<LocalOriginal,Error>) {
@@ -76,8 +78,14 @@ import Combine
         return saved
     }
 
-    // Synchronous hits keep reappearing lazy rows from flashing an empty placeholder.
-    func image(_ file:Attachment) -> UIImage? { record(file)?.sample }
+    // Only preview pixels are visible before the online check finishes.
+    func image(_ file:Attachment) -> UIImage? {
+        guard file.available, !missing(file) else { return nil }
+        return record(file)?.sample ?? pending[file]?.preview
+    }
+
+    // Local reads and one-byte checks do not represent a full image download.
+    func downloading(_ file:Attachment) -> Bool { pending[file]?.downloading == true }
 
     // A 410 response takes precedence over any previously rendered thumbnail.
     func missing(_ file:Attachment) -> Bool { unavailable.contains(file.id ?? "") }
@@ -117,7 +125,7 @@ import Combine
     // Previews, the filmstrip and explicit saves share the same in-flight original.
     func thumbnail(_ file:Attachment, api:API) async throws -> UIImage? {
         guard file.available, !missing(file) else { return nil }
-        if let existing = image(file) { return existing }
+        if let existing = record(file)?.sample { return existing }
         guard file.autoSample else { return nil }
         _ = try await original(file,api:api)
         return image(file)
@@ -154,13 +162,30 @@ import Combine
         if load.readers.isEmpty {
             pending[file] = nil
             load.task?.cancel()
+            if let id = file.id { imageChanged.send(id) }
         }
+    }
+
+    // Disk access is bound to the authenticated pairing. A pending sample dies with its load.
+    private func restorePreview(_ file:Attachment, data:Data?, load:Load) async throws {
+        guard file.autoSample, let id = file.id else { return }
+        let sample: UIImage?
+        if let data { sample = await ImageSamples.sample(data,limit:660) }
+        else { sample = nil }
+        try Task.checkCancellation()
+        guard pending[file] === load, file.available, !missing(file) else { throw OriginalUnavailable() }
+        load.preview = sample
+        load.downloading = data == nil
+        imageChanged.send(id)
     }
 
     // The shared result lives only until completion. A later request must validate again.
     private func fetch(_ file:Attachment,api:API,load:Load) async {
         defer {
-            if pending[file] === load { pending[file] = nil }
+            if pending[file] === load {
+                pending[file] = nil
+                if let id = file.id, load.preview != nil || load.downloading { imageChanged.send(id) }
+            }
             load.task = nil
         }
         do {
@@ -170,16 +195,21 @@ import Combine
             if !memoryHit { cached = await disk?.original(file) }
             try Task.checkCancellation()
             guard file.available, !missing(file) else { throw OriginalUnavailable() }
-            let url = try await api.save(file,cached:cached) { [weak self,weak load] count in
+            if !memoryHit { try await restorePreview(file,data:cached,load:load) }
+            let saved = try await api.save(file,cached:cached) { [weak self,weak load] count in
                 Task { @MainActor in
                     guard let self, let load, self.pending[file] === load, count > load.bytes else { return }
                     load.bytes = count
                     for reader in load.readers.values { reader.progress?(count) }
                 }
             }
-            let local = LocalOriginal(url)
+            let local = LocalOriginal(saved.url)
             try Task.checkCancellation()
-            if !memoryHit { await remember(file,url:url,persist:cached == nil) }
+            if saved.reused, let sample = load.preview {
+                retain(file,sample:sample,data:cached)
+            } else if !saved.reused || !memoryHit {
+                await remember(file,url:saved.url,persist:!saved.reused)
+            }
             try Task.checkCancellation()
             guard file.available, !missing(file) else { throw OriginalUnavailable() }
             load.finish(.success(local))

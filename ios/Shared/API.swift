@@ -241,9 +241,9 @@ struct API {
         }
     }
 
-    // Save only completed downloads; file names are never trusted as paths.
+    // Report whether the validated bytes came from disk or a complete replacement response.
     func save(_ file: Attachment, cached: Data? = nil,
-              progress:@escaping @Sendable (Int64) -> Void) async throws -> URL {
+              progress:@escaping @Sendable (Int64) -> Void) async throws -> (url:URL,reused:Bool) {
         guard let id = file.id, UUID(uuidString:id) != nil, file.state == "ready",
               (file.expires ?? .infinity) > Date().timeIntervalSince1970 * 1000,
               !file.name.isEmpty, ![".",".."].contains(file.name), !file.name.contains("/"),
@@ -292,6 +292,6 @@ struct API {
             else { try FileManager.default.moveItem(at:tmp,to:output) }
         }
         catch { try? FileManager.default.removeItem(at:dir); throw error }
-        return output
+        return (output,http.statusCode == 206)
     }
 }
