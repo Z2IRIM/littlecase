@@ -3,7 +3,7 @@
 G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
 - [主线开发约定](../../AGENTS.md)
-- [服务端和桌面端 0.10.0、iPhone 0.9.0 的缩略图、并发与文件流](../planning/streaming-thumbnails.md)
+- [服务端和 Windows 0.10.0、iPhone 0.9.0 的缩略图、并发、文件流与发布验证](../planning/streaming-thumbnails.md)
 - [iPhone 0.8.0 与 Windows 0.9.0 的 Box、头像、标题与固定读数验证](../planning/box-clients.md)
 - [Windows 0.8.3 设置页检查更新、传输显示与缓存验证、原生窗口圆角、WebView2 宿主及回退](../planning/windows-webview2.md)
 - [服务端 0.9.0 与 Windows 0.7.0 移除数据备份、原件到期清理及兼容边界](../planning/expiry-09.md)

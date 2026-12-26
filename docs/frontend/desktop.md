@@ -1,6 +1,6 @@
 # 桌面应用
 
-Windows 0.9.0 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
+[Windows 0.10.0](../planning/streaming-thumbnails.md) 内置服务端 0.10.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
 
 ## 安装与使用
 
@@ -48,7 +48,7 @@ Windows 11 的外窗圆角由[窗口控制](../../desktop/webview/Panel.cs)在�
 
 ### 面板快捷键
 
-仅适用于 Windows WebView2 客户端，当前为未发布的源码改动。「设置 → 偏好 → 面板快捷键」默认关闭，选择保存在本机。开启后，LittleCase 在托盘运行时按 Ctrl + Space 打开面板，再按一次收起，即使已固定也一样。收起保留当前页面、草稿和传输，完全退出后快捷键失效。
+Windows WebView2 客户端从 0.10.0 起支持面板快捷键。「设置 → 偏好 → 面板快捷键」默认关闭，选择保存在本机。开启后，LittleCase 在托盘运行时按 Ctrl + Space 打开面板，再按一次收起，即使已固定也一样。收起保留当前页面、草稿和传输，完全退出后快捷键失效。
 
 [Windows 宿主](../../desktop/webview/PanelHotkey.cs)用 [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) 注册固定组合并禁止长按重复触发。面板隐藏时保留注册，切入配对向导、服务管理或退出时释放，回到已配对面板或窗口句柄重建后按保存的偏好重新注册。文件选择期间忽略切换。
 
