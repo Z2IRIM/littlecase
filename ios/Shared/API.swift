@@ -8,15 +8,15 @@ private class DirectOnly: NSObject, URLSessionTaskDelegate, @unchecked Sendable 
     }
 }
 
-// Task-specific progress leaves the shared connection pool and redirect policy intact.
-private final class FileProgress: DirectOnly, URLSessionDownloadDelegate, @unchecked Sendable {
+// Keep file upload reporting on the shared URLSession without permitting redirects.
+private final class UploadProgress: DirectOnly, @unchecked Sendable {
     let traffic: FileTraffic
     let id: UUID
 
-    // Track exactly one network task.
-    init(_ traffic:FileTraffic, _ direction:FileTraffic.Direction, name:String, total:Int64?) {
+    // Track one upload, independently of concurrent downloads.
+    init(_ traffic:FileTraffic, name:String, total:Int64?) {
         self.traffic = traffic
-        id = traffic.start(direction,name:name,total:total)
+        id = traffic.start(.up,name:name,total:total)
     }
 
     // Count bytes as URLSession sends the request, not while reading the picker file.
@@ -24,15 +24,6 @@ private final class FileProgress: DirectOnly, URLSessionDownloadDelegate, @unche
                     totalBytesSent:Int64, totalBytesExpectedToSend:Int64) {
         traffic.update(id,bytes:totalBytesSent,total:totalBytesExpectedToSend)
     }
-
-    // Track automatic thumbnail traffic in the same pool as other authenticated reads.
-    func urlSession(_ session:URLSession, downloadTask:URLSessionDownloadTask, didWriteData bytesWritten:Int64,
-                    totalBytesWritten:Int64, totalBytesExpectedToWrite:Int64) {
-        traffic.update(id,bytes:totalBytesWritten,total:totalBytesExpectedToWrite)
-    }
-
-    // The async download API owns the temporary URL and returns it to save().
-    func urlSession(_ session:URLSession, downloadTask:URLSessionDownloadTask, didFinishDownloadingTo location:URL) {}
 }
 
 // Use the download delegate for real byte counts and keep large files out of memory.
@@ -54,7 +45,7 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
     }
 
     // Serialize registration with cancellation, including a cancellation before resume.
-    func run(_ request:URLRequest) async throws -> (URL,URLResponse) {
+    func run(_ request:URLRequest, pool:URLSession? = nil) async throws -> (URL,URLResponse) {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 startLock.lock()
@@ -63,11 +54,14 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
                     continuation.resume(throwing:CancellationError())
                     return
                 }
-                let session = URLSession(configuration:.ephemeral,delegate:self,delegateQueue:nil)
+                // A direct download task delivers byte callbacks even when a thumbnail starts first.
+                let session = pool ?? URLSession(configuration:.ephemeral,delegate:self,delegateQueue:nil)
                 completion = continuation
-                task = session.downloadTask(with:request)
-                task?.resume()
-                session.finishTasksAndInvalidate()
+                let download = session.downloadTask(with:request)
+                if pool != nil { download.delegate = self }
+                task = download
+                download.resume()
+                if pool == nil { session.finishTasksAndInvalidate() }
             }
         } onCancel: {
             self.startLock.withLock { self.task?.cancel() }
@@ -212,7 +206,7 @@ struct API {
         r.setValue(op, forHTTPHeaderField:"X-Operation")
         do {
             let size = try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize
-            let task = FileProgress(traffic,.up,name:name,total:size.map { Int64($0) })
+            let task = UploadProgress(traffic,name:name,total:size.map { Int64($0) })
             defer { traffic.finish(task.id) }
             let (data, response) = try await Self.network.upload(for:r,fromFile:file,delegate:task)
             try check(response)
@@ -248,7 +242,8 @@ struct API {
     }
 
     // Save only completed downloads; file names are never trusted as paths.
-    func save(_ file: Attachment, cached: Data? = nil, progress:(@Sendable (Int64) -> Void)? = nil) async throws -> URL {
+    func save(_ file: Attachment, cached: Data? = nil,
+              progress:@escaping @Sendable (Int64) -> Void) async throws -> URL {
         guard let id = file.id, UUID(uuidString:id) != nil, file.state == "ready",
               (file.expires ?? .infinity) > Date().timeIntervalSince1970 * 1000,
               !file.name.isEmpty, ![".",".."].contains(file.name), !file.name.contains("/"),
@@ -264,18 +259,14 @@ struct API {
         if reuse != nil {
             (tmp,response) = try await Self.network.download(for:route)
         } else {
-            let task = FileProgress(traffic,.down,name:file.name,total:file.bytes)
-            defer { traffic.finish(task.id) }
-            if let progress {
-                (tmp,response) = try await OriginalRequest { bytes in
-                    task.traffic.update(task.id,bytes:bytes)
-                    progress(bytes)
-                }.run(route)
-            } else {
-                (tmp,response) = try await Self.network.download(for:route,delegate:task)
-            }
+            let transfer = traffic.start(.down,name:file.name,total:file.bytes)
+            defer { traffic.finish(transfer) }
+            (tmp,response) = try await OriginalRequest { bytes in
+                traffic.update(transfer,bytes:bytes)
+                progress(bytes)
+            }.run(route,pool:Self.network)
             if let size = try? tmp.resourceValues(forKeys:[.fileSizeKey]).fileSize {
-                traffic.update(task.id,bytes:Int64(size))
+                traffic.update(transfer,bytes:Int64(size))
             }
         }
         defer { try? FileManager.default.removeItem(at:tmp) }

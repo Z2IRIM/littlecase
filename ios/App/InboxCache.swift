@@ -22,7 +22,25 @@ import Combine
     }
     private var records: [String:Record] = [:]
     private var recent: [String] = []
-    private var pending: [String:Task<LocalOriginal,Error>] = [:]
+    private typealias Progress = @Sendable (Int64) -> Void
+    private struct Reader {
+        let result: CheckedContinuation<LocalOriginal,Error>
+        let progress: Progress?
+    }
+
+    // One in-flight file per immutable descriptor in this pairing. Each viewer owns its wait.
+    private final class Load {
+        var task: Task<Void,Never>?
+        var readers: [UUID:Reader] = [:]
+        var bytes: Int64 = 0
+
+        // Complete all remaining readers exactly once, even if the network finishes late.
+        func finish(_ result: Result<LocalOriginal,Error>) {
+            for reader in readers.values { reader.result.resume(with:result) }
+            readers.removeAll()
+        }
+    }
+    private var pending: [Attachment:Load] = [:]
     private var generation = 0
     private var texts: [String:Entry] = [:]
     private var textOrder: [String] = []
@@ -96,56 +114,78 @@ import Combine
         if persist, let data { await disk?.remember(file,data:data) }
     }
 
-    // Coalesce automatic requests across the room, history and the gallery filmstrip.
+    // Previews, the filmstrip and explicit saves share the same in-flight original.
     func thumbnail(_ file:Attachment, api:API) async throws -> UIImage? {
-        guard file.available, !missing(file), let id = file.id else { return nil }
+        guard file.available, !missing(file) else { return nil }
         if let existing = image(file) { return existing }
         guard file.autoSample else { return nil }
-        if let active = pending[id] {
-            _ = try await active.value
-            return image(file)
-        }
+        _ = try await original(file,api:api)
+        return image(file)
+    }
+
+    // Register before the first disk read. Cancelling one view leaves other readers intact.
+    func original(_ file:Attachment, api:API, progress:(@Sendable (Int64)->Void)? = nil) async throws -> LocalOriginal {
+        try Task.checkCancellation()
+        guard file.available, !missing(file) else { throw OriginalUnavailable() }
         let current = generation
-        let task = Task {
-            try Task.checkCancellation()
-            let stored = await disk?.original(file)
-            try Task.checkCancellation()
-            let local = LocalOriginal(try await api.save(file,cached:stored))
-            try Task.checkCancellation()
-            await remember(file,url:local.url,persist:stored == nil)
-            try Task.checkCancellation()
-            return local
+        let reader = UUID()
+        let local: LocalOriginal = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { result in
+                let load = pending[file] ?? Load()
+                load.readers[reader] = Reader(result:result,progress:progress)
+                if load.bytes > 0 { progress?(load.bytes) }
+                guard load.task == nil else { return }
+                pending[file] = load
+                load.task = Task { await fetch(file,api:api,load:load) }
+            }
+        } onCancel: {
+            Task { @MainActor in self.cancel(reader,for:file) }
         }
-        pending[id] = task
-        defer { if current == generation { pending[id] = nil } }
-        do {
-            _ = try await task.value
-            return image(file)
-        } catch {
-            if current == generation, error is OriginalUnavailable { invalidate(id) }
-            throw error
+        try Task.checkCancellation()
+        guard generation == current else { throw CancellationError() }
+        guard file.available, !missing(file) else { throw OriginalUnavailable() }
+        return local
+    }
+
+    // Stop the network task only after its last reader has left.
+    private func cancel(_ reader:UUID,for file:Attachment) {
+        guard let load = pending[file], let waiting = load.readers.removeValue(forKey:reader) else { return }
+        waiting.result.resume(throwing:CancellationError())
+        if load.readers.isEmpty {
+            pending[file] = nil
+            load.task?.cancel()
         }
     }
 
-    // A reader may join a running thumbnail download. Both cache tiers need the same online validation.
-    func original(_ file:Attachment, api:API, progress:@escaping @Sendable (Int64)->Void) async throws -> LocalOriginal {
-        guard file.available, !missing(file), let id = file.id else { throw OriginalUnavailable() }
-        if let active = pending[id] { return try await active.value }
-        let current = generation
-        var cached = record(file)?.data
-        let memoryHit = cached != nil
-        if !memoryHit { cached = await disk?.original(file) }
-        guard current == generation, !missing(file) else { throw CancellationError() }
-        try Task.checkCancellation()
+    // The shared result lives only until completion. A later request must validate again.
+    private func fetch(_ file:Attachment,api:API,load:Load) async {
+        defer {
+            if pending[file] === load { pending[file] = nil }
+            load.task = nil
+        }
         do {
-            let local = LocalOriginal(try await api.save(file,cached:cached,progress:progress))
             try Task.checkCancellation()
-            guard current == generation, !missing(file) else { throw CancellationError() }
-            if !memoryHit { await remember(file,url:local.url,persist:cached == nil) }
-            return local
+            var cached = record(file)?.data
+            let memoryHit = cached != nil
+            if !memoryHit { cached = await disk?.original(file) }
+            try Task.checkCancellation()
+            guard file.available, !missing(file) else { throw OriginalUnavailable() }
+            let url = try await api.save(file,cached:cached) { [weak self,weak load] count in
+                Task { @MainActor in
+                    guard let self, let load, self.pending[file] === load, count > load.bytes else { return }
+                    load.bytes = count
+                    for reader in load.readers.values { reader.progress?(count) }
+                }
+            }
+            let local = LocalOriginal(url)
+            try Task.checkCancellation()
+            if !memoryHit { await remember(file,url:url,persist:cached == nil) }
+            try Task.checkCancellation()
+            guard file.available, !missing(file) else { throw OriginalUnavailable() }
+            load.finish(.success(local))
         } catch {
-            if current == generation, error is OriginalUnavailable { invalidate(id) }
-            throw error
+            if pending[file] === load, error is OriginalUnavailable, let id = file.id { invalidate(id) }
+            load.finish(.failure(error))
         }
     }
 
@@ -153,7 +193,11 @@ import Combine
     private func invalidate(_ id:String) {
         if let disk { Task { await disk.remove(id) } }
         unavailable.insert(id)
-        pending[id]?.cancel()
+        for file in pending.keys.filter({ $0.id == id }) {
+            let load = pending.removeValue(forKey:file)
+            load?.task?.cancel()
+            load?.finish(.failure(OriginalUnavailable()))
+        }
         records[id] = nil
         recent.removeAll { $0 == id }
         imageChanged.send(id)
@@ -169,7 +213,7 @@ import Combine
         for entry in entries {
             let files = [entry.file].compactMap { $0 } + (entry.attachments ?? [])
             for file in files where !file.available {
-                if let id = file.id, !unavailable.contains(id), records[id] != nil || pending[id] != nil || file.state == "missing" {
+                if let id = file.id, !unavailable.contains(id), records[id] != nil || pending.keys.contains(where:{ $0.id == id }) || file.state == "missing" {
                     invalidate(id)
                 }
             }
@@ -189,7 +233,10 @@ import Combine
         if let disk { Task { await disk.clear() } }
         disk = nil
         generation += 1
-        for task in pending.values { task.cancel() }
+        for load in pending.values {
+            load.task?.cancel()
+            load.finish(.failure(CancellationError()))
+        }
         pending.removeAll()
         unavailable.removeAll()
         heights.removeAll()

@@ -661,8 +661,8 @@
 				SWIFT_VERSION = "5.0";
 				CLANG_ENABLE_MODULES = "YES";
 				LC_IDENTIFIER = "org.littlecase.mobile";
-				MARKETING_VERSION = "0.7.0";
-				CURRENT_PROJECT_VERSION = "7";
+				MARKETING_VERSION = "0.7.1";
+				CURRENT_PROJECT_VERSION = "8";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				LC_PUSH_ENV = "development";
 			};
@@ -678,8 +678,8 @@
 				SWIFT_VERSION = "5.0";
 				CLANG_ENABLE_MODULES = "YES";
 				LC_IDENTIFIER = "org.littlecase.mobile";
-				MARKETING_VERSION = "0.7.0";
-				CURRENT_PROJECT_VERSION = "7";
+				MARKETING_VERSION = "0.7.1";
+				CURRENT_PROJECT_VERSION = "8";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				LC_PUSH_ENV = "production";
 			};

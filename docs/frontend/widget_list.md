@@ -6,7 +6,7 @@ Windows [速率表及详情](../../web/src/windows/RateMeter.tsx)复用 RoomDial
 
 iPhone 的 [Home](../../ios/App/Home.swift) 负责标题菜单、三页状态保留、设备头像、附件标识与颜色。[room 时间流](../../ios/App/Room.swift)与[输入栏](../../ios/App/RoomComposer.swift)处理会话，[历史](../../ios/App/History.swift)处理分类查询，二者共用[附件预览](../../ios/App/FilePreview.swift)和[详情选文](../../ios/App/SelectedText.swift)。[设置](../../ios/App/Settings.swift)和[设备配对](../../ios/App/DeviceSettings.swift)沿用原有权限。这些视图仅在 iPhone 业务中使用。
 
-iPhone [关于 LittleCase](../../ios/App/UpdatePanel.swift)读取[更新状态](../../ios/App/AppUpdates.swift)和[版本及校验逻辑](../../ios/App/UpdateRelease.swift)，复用原件下载的无重定向传输、临时文件释放、系统分享和存储选择器。更新包不计入已下载的聊天附件。
+iPhone 设置里的「检查更新」和「关于 LittleCase」共用[更新面板](../../ios/App/UpdatePanel.swift)。前者点击即请求清单。面板读取[更新状态](../../ios/App/AppUpdates.swift)和[版本及校验逻辑](../../ios/App/UpdateRelease.swift)，复用原件下载的无重定向传输、临时文件释放、系统分享和存储选择器。更新包不计入已下载的聊天附件。
 
 Windows [设置中的检查更新行](../../web/src/windows/Preferences.tsx)从 [WindowsRoom](../../web/src/windows/WindowsRoom.tsx) 打开原有[关于 LittleCase](../../web/src/windows/UpdatePanel.tsx)面板，复用 RoomDialog 和 Icon。手动检查仅由点击触发，避免面板重绘时再次查询。[后台更新状态](../../desktop/updates.mjs)负责设备隔离与下载，[清单校验](../../desktop/update-release.mjs)和[已安装的解包助手](../../desktop/install-update.cs)控制升级。页面只发固定动作，不接触下载地址、令牌和安装路径。
 
