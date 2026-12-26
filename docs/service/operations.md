@@ -63,6 +63,12 @@ python3 -I -B publish-ios.py "$SERVICE_ROOT" "$IPA_FILE" "$BUILD_SHA256" "$RELEA
 - [读取接口](../../server/updates.mjs)沿用设备授权。已配对所有者通过 `GET /api/updates/ios/stable` 读取版本、构建号、最低 iOS、原始包标识、字节数、SHA-256 及说明。下载使用 `GET /api/updates/ios/<sha256>.ipa`，只能访问当前清单对应的包。工具凭据、网页会话和匿名请求均无权下载。无发布或请求旧摘要返回 404。说明限 8192 个 UTF-8 字节，清单限 32 KiB，IPA 限 256 MiB。
 - 发布后用已配对客户端核对清单和整包摘要，并验证匿名请求返回 401。客户端核对的摘要来自同一 HTTPS 实例。若管理员权限或实例已被入侵，应暂停安装，独立核对构建来源与设备授权。
 
+## 外部通知发布
+
+自 0.7.0 可选。服务端默认不对外发布。配置单一接收端并通过受保护的环境文件注入 LC_NOTIFY_KEY。使用相同主机时设置 LC_NOTIFY_SOCKET 为 `/run/notifications/publish.sock`，将专用套接字目录只读挂到父目录。远程接收端改设 LC_NOTIFY_ORIGIN 为受信任的 HTTPS 根地址。两种模式互斥。拒绝重定向，凭据与现有设备授权分离。
+
+新增条目时向 `POST /v1/messages` 发布固定标题「有新内容」和条目 UUID。无文件名、文字、剪贴板、设备名或下载地址。PushHub 的订阅和勿扰设置独立，需要在主屏幕网页应用中主动配对和订阅。两种推送都启用时可能收到两次提醒。见[验证和回退](../planning/pushhub-07.md)。
+
 ## 可选的 iPhone 推送
 
 不开启时无需 Apple 开发者配置。服务不会连接 APNs，手机仍能主动刷新。开启时在服务运行环境中配置以下五项，重启服务，并从已签名的 iPhone 应用中主动开启提醒。

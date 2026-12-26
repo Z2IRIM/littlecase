@@ -4,6 +4,7 @@ G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以
 
 - [私有服务运行、配对、存储和恢复](../service/operations.md)
 - [iPhone 0.7.0 标题导航与 Windows 0.5.0 传输速率](../frontend/inbox-preview.md#传输速率与本地缓存)、[跨启动缓存及两端验证](../planning/transfer-cache.md)
+- [服务端 0.7.0 可选通知发布](../service/operations.md#外部通知发布)、[接入验证与回退](../planning/pushhub-07.md)
 - [iPhone 检查更新与 SideKite 交接](../frontend/ios.md#检查更新)、[私有更新源发布](../service/operations.md#发布-iphone-更新)和 [0.6.0 验证与回退](../planning/ios-update-06.md)
 - [iPhone 0.5.0 头像、相册多选直发、照片堆与全屏交互](../frontend/inbox-preview.md#iphone-交互定稿)
 - [iPhone 0.5.0 分组与缓存边界、验证范围和回退](../planning/ios-room-05.md)

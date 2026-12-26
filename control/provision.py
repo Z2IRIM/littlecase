@@ -1,6 +1,7 @@
 """Fixed deployment operations sent by the installed desktop over a verified SSH connection."""
 import base64
 import fcntl
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -25,7 +26,7 @@ PENDING = BASE/'pending.json'
 DATA = Path('/var/lib/littlecase')
 VAULT = Path('/var/lib/littlecase-admin')
 RUNTIME = BASE/'runtime/node'
-VERSION = '0.6.0'
+VERSION = '0.7.0'
 RELEASE = BASE/'releases'/VERSION
 NODE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 EDGE = 'caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0'
@@ -199,19 +200,71 @@ def healthy(origin,attempts=15):
     return False
 
 
-def upgrade(q):
-    """Back up once, switch the application only, and restore the prior launcher on failure."""
+def carry_updates(current):
+    """Retain only the authenticated channel's current manifest and digest-verified IPA."""
+    source=current/'ios-updates'
+    if not source.exists() and not source.is_symlink():
+        return
+    require(source.resolve()==source and source.is_dir() and source.stat().st_uid==0)
+    manifest=source/'stable.json'
+    if not manifest.exists() and not manifest.is_symlink():
+        return
+    require(manifest.resolve()==manifest and manifest.is_file() and manifest.stat().st_size<=32768)
+    raw=manifest.read_bytes()
+    meta=json.loads(raw)
+    sha=meta['sha256']
+    require(meta.get('bundleID')=='org.littlecase.mobile' and re.fullmatch('[0-9a-f]{64}',sha))
+    ipa=source/(sha+'.ipa')
+    require(ipa.resolve()==ipa and ipa.is_file() and 0<ipa.stat().st_size==meta['bytes']<=268435456)
+    target=RELEASE/'ios-updates'
+    target.mkdir(mode=0o750,exist_ok=True)
+    require(target.resolve()==target and target.is_dir() and target.stat().st_uid==0)
+    os.chown(target,0,source.stat().st_gid)
+    target.chmod(0o750)
+    for file in (ipa,manifest):
+        dest=target/file.name
+        require(file.stat().st_uid==0 and dest.resolve()==dest)
+        digest=sha if file==ipa else hashlib.sha256(raw).hexdigest()
+        if not dest.exists():
+            tmp=target/('.next-'+uuid.uuid4().hex)
+            try:
+                shutil.copyfile(file,tmp)
+                require(file_hash(tmp)==digest)
+                os.chown(tmp,0,file.stat().st_gid)
+                tmp.chmod(0o640)
+                os.replace(tmp,dest)
+            finally:
+                tmp.unlink(missing_ok=True)
+        require(dest.is_file() and dest.stat().st_uid==0 and file_hash(dest)==digest)
+    require(manifest.read_bytes()==raw,'changed')
+
+
+def file_hash(path):
+    """Stream large updates instead of holding the entire archive in memory."""
+    h=hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda:stream.read(1024*1024),b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def upgrade(q, *, configure=None):
+    """Apply a trusted local adapter, if supplied, inside the same backup and rollback boundary."""
     current,origin=instance()
-    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0'),'changed')
+    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0'),'changed')
     require(not PENDING.exists() and not CONSOLE.is_symlink() and not COMPOSE.is_symlink())
     original=COMPOSE.read_bytes()
     old=(str(current)+':/app:ro').encode()
     require(original.count(old)==1 and original.count(b':/app:ro')==1)
+    updated=original.replace(old,(str(RELEASE)+':/app:ro').encode())
+    if configure is not None:
+        updated=configure(updated)
     previous=CONSOLE.read_bytes()
     require(len(previous)<4096)
     require(all(p.stat().st_uid==0 and p.resolve()==p for p in [BASE,BASE/'releases',CONSOLE,COMPOSE]))
     emit(step='release')
     stage(q['files'])
+    carry_updates(current)
     for p in (RELEASE/'server').glob('*.mjs'):
         run(RUNTIME,'--check',p)
     sys.path.insert(0,str(RELEASE/'control'))
@@ -228,7 +281,8 @@ def upgrade(q):
     require(COMPOSE.read_bytes()==original and CONSOLE.read_bytes()==previous,'changed')
     try:
         emit(step='switch')
-        atom(COMPOSE,original.replace(old,(str(RELEASE)+':/app:ro').encode()))
+        atom(COMPOSE,updated)
+        compose('config','--quiet')
         compose('up','-d','--pull','never','--no-deps','app')
         emit(step='check')
         require(instance()==(RELEASE,origin) and healthy(origin),'health')

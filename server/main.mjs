@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { application } from './http.mjs'
-import { appleTransport } from './push.mjs'
+import { appleTransport,notificationPublisher } from './push.mjs'
 
 process.umask(0o077)
 const { LC_DATA:data, LC_ORIGIN:origin, LC_TLS_KEY, LC_TLS_CERT, LC_BIND } = process.env
 try {
   const { server } = application({
     data, origin, key:readFileSync(LC_TLS_KEY), cert:readFileSync(LC_TLS_CERT),
-    push:appleTransport(process.env), web:process.env.LC_WEB==='1'
+    push:appleTransport(process.env), publisher:notificationPublisher(process.env), web:process.env.LC_WEB==='1'
   })
   server.on('error',()=>{
     console.error('服务启动失败，请检查绑定地址和端口')

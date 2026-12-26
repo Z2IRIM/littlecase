@@ -145,7 +145,7 @@ export function application(config,agents=interaction) {
   const store = openStore(config.data)
   const lock = exclusive(store.root)
   const live = connections(store.db)
-  const notifications=dispatcher(store.db,config.push)
+  const notifications=dispatcher(store.db,config.push,config.publisher)
   const route = routes(store,origin,live,agents,config.push,config.web===true)
   const server = createServer({key:config.key,cert:config.cert,minVersion:'TLSv1.2',requestTimeout:0},async(req,res)=>{
     for (const [name,value] of Object.entries(headers)) res.setHeader(name,value)

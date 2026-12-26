@@ -1,4 +1,5 @@
 import { connect } from 'node:http2'
+import { request as localRequest } from 'node:http'
 import { createPrivateKey,sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { content,requireThat,shape } from './input.mjs'
@@ -65,8 +66,67 @@ export function configurePush(db,actor,body,available) {
   return {enabled}
 }
 
+// With a colocated receiver, use its dedicated publishing socket without public DNS or a CDN.
+function localPost(socketPath,{headers,body,signal}) {
+  return new Promise((resolve,reject)=>{
+    const call=localRequest({socketPath,method:'POST',path:'/v1/messages',headers,signal,agent:false},res=>{
+      res.resume()
+      resolve({status:res.statusCode})
+    })
+    call.on('error',reject)
+    call.end(body)
+  })
+}
+
+// Optional event publisher. No device identifiers, owner credentials, or content leave the inbox.
+export function notificationPublisher(env,request=fetch) {
+  const {LC_NOTIFY_ORIGIN:origin,LC_NOTIFY_SOCKET:socket,LC_NOTIFY_KEY:key}=env
+  if(!origin && !key && !socket)return null
+  requireThat(typeof key==='string' && /^[\w-]{43}$/.test(key))
+  if(socket)requireThat(!origin && socket==='/run/notifications/publish.sock')
+  else requireThat(typeof origin==='string' && /^https:\/\/[a-z0-9.-]+$/.test(origin) && new URL(origin).origin===origin)
+  const stop=new AbortController()
+  const pending=[]
+  let sending=false
+
+  // Bound pending work and retry only transient failures with the same idempotency key.
+  async function drain() {
+    if(sending)return
+    sending=true
+    try {
+      while(pending.length && !stop.signal.aborted) {
+        const item=pending.shift()
+        let accepted=false
+        for(let attempt=0; attempt<2 && !stop.signal.aborted; attempt++) {
+          try {
+            const options={
+              method:'POST',redirect:'error',signal:AbortSignal.any([stop.signal,AbortSignal.timeout(6000)]),
+              headers:{authorization:'Bearer '+key,'content-type':'application/json'},
+              body:JSON.stringify({title:'有新内容',item})
+            }
+            const response=await (socket ? localPost(socket,options) : request(origin+'/v1/messages',options))
+            accepted=response.status===202
+            await response.body?.cancel()
+            if(response.status<500)break
+          } catch { if(accepted)break }
+          if(!attempt && !stop.signal.aborted)await new Promise(resolve=>setTimeout(resolve,1000))
+        }
+        if(!accepted && !stop.signal.aborted)console.warn('通知发布未成功')
+      }
+    } finally { sending=false }
+  }
+  return {
+    publish(item) {
+      if(pending.length>=256){console.warn('通知发布队列已满');return}
+      pending.push(item)
+      void drain()
+    },
+    close(){stop.abort();pending.length=0}
+  }
+}
+
 // Send only generic alerts for published items. Delivery failure never changes the stored inbox.
-export function dispatcher(db,transport) {
+export function dispatcher(db,transport,publisher) {
   let cursor=revision(db)
   let closed=false
   async function notify(row) {
@@ -87,12 +147,13 @@ export function dispatcher(db,transport) {
     }
   }
   function poll() {
-    if(!transport || closed)return
+    if((!transport && !publisher) || closed)return
     const latest=revision(db)
     for(const row of db.prepare("SELECT item,seq FROM changes WHERE seq>? AND action='create' ORDER BY seq").all(cursor)) {
-      void notify(row)
+      if(transport)void notify(row)
+      publisher?.publish(row.item)
     }
     cursor=latest
   }
-  return {poll,close(){closed=true;transport?.close()}}
+  return {poll,close(){closed=true;transport?.close();publisher?.close()}}
 }

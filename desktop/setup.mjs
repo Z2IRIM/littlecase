@@ -181,7 +181,7 @@ export class Setup {
   // Only a matching, older, managed version can be updated with this shipped bundle.
   async upgrade(progress){
     const before=await this.call({op:'status'})
-    ensure(before.ok&&['0.2.0','0.3.0','0.4.0','0.5.0'].includes(before.version)&&before.version!==version,'changed')
+    ensure(before.ok&&['0.2.0','0.3.0','0.4.0','0.5.0','0.6.0'].includes(before.version)&&before.version!==version,'changed')
     this.close()
     await provision(this.profile,{op:'upgrade',before:before.version,origin:this.profile.origin},progress)
     this.profile.version=version
