@@ -43,6 +43,7 @@ import Combine
         }
     }
     private var pending: [Attachment:Load] = [:]
+    private let samples = SampleQueue()
     private var generation = 0
     private var texts: [String:Entry] = [:]
     private var textOrder: [String] = []
@@ -81,11 +82,11 @@ import Combine
     // Only preview pixels are visible before the online check finishes.
     func image(_ file:Attachment) -> UIImage? {
         guard file.available, !missing(file) else { return nil }
-        return record(file)?.sample ?? pending[file]?.preview
+        return record(file)?.sample ?? pending[file]?.preview ?? samples.preview(file)
     }
 
     // Local reads and one-byte checks do not represent a full image download.
-    func downloading(_ file:Attachment) -> Bool { pending[file]?.downloading == true }
+    func downloading(_ file:Attachment) -> Bool { pending[file]?.downloading == true || samples.downloading(file) }
 
     // A 410 response takes precedence over any previously rendered thumbnail.
     func missing(_ file:Attachment) -> Bool { unavailable.contains(file.id ?? "") }
@@ -122,13 +123,62 @@ import Combine
         if persist, let data { await disk?.remember(file,data:data) }
     }
 
-    // Previews, the filmstrip and explicit saves share the same in-flight original.
+    // Prefer the bounded derivative and keep the original path for older servers.
     func thumbnail(_ file:Attachment, api:API) async throws -> UIImage? {
         guard file.available, !missing(file) else { return nil }
         if let existing = record(file)?.sample { return existing }
         guard file.autoSample else { return nil }
-        _ = try await original(file,api:api)
-        return image(file)
+        guard let id = file.id else { return nil }
+        let current = generation
+        do {
+            let result = try await samples.load(file) { [self] in
+                if let image = record(file)?.sample { return image }
+                if file.thumbnail == true, pending[file] == nil,
+                   let preview = try await fetchSample(file,id:id,api:api) { return preview }
+                try Task.checkCancellation()
+                guard file.canSampleOriginal, current == generation else { return nil }
+                _ = try await original(file,api:api)
+                return image(file)
+            }
+            try Task.checkCancellation()
+            guard generation == current, file.available, !missing(file) else { return nil }
+            return result
+        } catch {
+            if current == generation, error is OriginalUnavailable, !missing(file) { invalidate(id) }
+            throw error
+        }
+    }
+
+    // Restore protected pixels immediately. They never count as a completed original.
+    private func fetchSample(_ file:Attachment,id:String,api:API) async throws -> UIImage? {
+        let current = generation
+        var cached = await disk?.sample(file)
+        try Task.checkCancellation()
+        if let image = record(file)?.sample { return image }
+        if cached == nil, file.canSampleOriginal { cached = await disk?.original(file) }
+        try Task.checkCancellation()
+        let preview: UIImage?
+        if let cached { preview = await ImageSamples.sample(cached,limit:660) } else { preview = nil }
+        try Task.checkCancellation()
+        guard generation == current, file.available, !missing(file) else { throw OriginalUnavailable() }
+        samples.display(file,image:preview,downloading:preview == nil)
+        imageChanged.send(id)
+        defer {
+            if generation == current, !Task.isCancelled {
+                samples.display(file,image:nil,downloading:false)
+                imageChanged.send(id)
+            }
+        }
+        guard let data = try await api.sample(file,cached:preview == nil ? nil : cached) else { return nil }
+        let decoded: UIImage?
+        if let preview { decoded = preview } else { decoded = await ImageSamples.sample(data,limit:660) }
+        try Task.checkCancellation()
+        guard current == generation, file.available, !missing(file) else { throw OriginalUnavailable() }
+        guard let decoded else { return nil }
+        if let image = record(file)?.sample { return image }
+        retain(file,sample:decoded,data:nil)
+        if preview == nil { await disk?.rememberSample(file,data:data) }
+        return decoded
     }
 
     // Register before the first disk read. Cancelling one view leaves other readers intact.
@@ -223,6 +273,7 @@ import Combine
     private func invalidate(_ id:String) {
         if let disk { Task { await disk.remove(id) } }
         unavailable.insert(id)
+        samples.clear(id:id)
         for file in pending.keys.filter({ $0.id == id }) {
             let load = pending.removeValue(forKey:file)
             load?.task?.cancel()
@@ -243,7 +294,7 @@ import Combine
         for entry in entries {
             let files = [entry.file].compactMap { $0 } + (entry.attachments ?? [])
             for file in files where !file.available {
-                if let id = file.id, !unavailable.contains(id), records[id] != nil || pending.keys.contains(where:{ $0.id == id }) || file.state == "missing" {
+                if let id = file.id, !unavailable.contains(id), records[id] != nil || samples.contains(id) || pending.keys.contains(where:{ $0.id == id }) || file.state == "missing" {
                     invalidate(id)
                 }
             }
@@ -268,6 +319,7 @@ import Combine
             load.finish(.failure(CancellationError()))
         }
         pending.removeAll()
+        samples.clear()
         unavailable.removeAll()
         heights.removeAll()
         releaseMemory()

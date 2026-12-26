@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react'
 import {api,copyText,size,stamp,type Item,type Notice,type Stored} from '../api'
 import {Detail,PlainFile} from '../Detail'
 import type {Drafts} from '../Interaction'
-import {Actions,Icon,label,preview,RoomDialog} from './RoomActions'
+import {Actions,Icon,label,preview,thumbnail,RoomDialog} from './RoomActions'
 import {picture,Picture} from './Picture'
 
 export type Selection={id:string;images:Item[];initial?:Item}
@@ -53,7 +53,7 @@ export function Reader({selection,close,revision,drafts,message,notice}:Props){
     const row={...item!,id:file.id,file,title:file.name,type:'file' as const,text:undefined}
     return <div className="lw-attachment">
       <div className="lw-tools"><Actions item={row} notice={notice}/></div>
-      {picture(row)?<button className="lw-preview" {...label('预览 '+file.name)} onClick={()=>attach(row)}><img alt={file.name} src={preview(file)}/></button>:
+      {picture(row)?<button className="lw-preview" {...label('预览 '+file.name)} onClick={()=>attach(row)}><img loading="lazy" decoding="async" fetchPriority="low" alt={file.name} src={thumbnail(file)}/></button>:
         <FileBody file={file} notice={notice}/>}
     </div>
   }

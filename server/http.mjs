@@ -4,7 +4,8 @@ import { join,extname } from 'node:path'
 import { webRoot,openStore } from './data.mjs'
 import { authenticate, pair, invite, revoke, cancelInvitation } from './devices.mjs'
 import { key,Fault,readJson,requireThat } from './input.mjs'
-import { cleanup,download,upload,uploadReceipt } from './files.mjs'
+import { Thumbnails } from './thumbnails.mjs'
+import { cleanup,download,thumbnail,upload,uploadReceipt } from './files.mjs'
 import { session,detail,prior,sendText,list,updatePolicy } from './inbox.mjs'
 import { connections } from './events.mjs'
 import { exclusive } from './maintenance.mjs'
@@ -91,7 +92,8 @@ function routes(store,origin,live,agents,push,web) {
     if (verb==='POST /files') return upload(store,actor,req)
     if (method==='GET') {
       if (path.startsWith('/api/updates/ios/') || path.startsWith('/api/updates/windows/')) return clientUpdate(req,res,path)
-      const match = /^\/api\/files\/([^/]+)\/(preview|content)$/.exec(path)
+      const match = /^\/api\/files\/([^/]+)\/(preview|content|thumbnail)$/.exec(path)
+      if (match?.[2]==='thumbnail') return thumbnail(store,req,res,match[1],actor)
       if (match) return download(store,req,res,match[1],match[2]==='preview')
       if (path.startsWith('/api/items/')) return detail(db,path.slice(11))
       if (path.startsWith('/api/operations/')) {
@@ -144,6 +146,7 @@ export function application(config,agents=interaction) {
   requireThat(origin.protocol==='https:' && origin.href===origin.origin+'/','请指定 HTTPS 服务根地址')
   const store = openStore(config.data)
   const lock = exclusive(store.root)
+  store.thumbnails = new Thumbnails()
   const live = connections(store.db)
   const notifications=dispatcher(store.db,config.push,config.publisher)
   const route = routes(store,origin,live,agents,config.push,config.web===true)

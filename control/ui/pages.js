@@ -55,7 +55,7 @@ export function showPage({model,run,visit,now,confirmTask,render,section,compact
      spec('clean','到期清理',!good?'已暂停':model.fault?'需要复核':'每 15 秒检查',model.fault?'warning':''))
    page.append(banner,specs)
    if(window.consoleBridge.integrated){
-     const canUpdate=['0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0'].includes(model.version)&&model.version!==model.availableVersion
+     const canUpdate=['0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0'].includes(model.version)&&model.version!==model.availableVersion
      const update=button('更新','primary',()=>confirmTask('更新服务端？',
        '收发会短暂中断。启动检查失败时自动回退程序版本，收件箱数据保留在原处。','开始更新',
        ()=>run('upgrade',{},'已更新服务端并完成校验。'),

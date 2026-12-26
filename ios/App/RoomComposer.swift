@@ -123,43 +123,54 @@ struct RoomComposer: View {
         }.padding(12).background(.regularMaterial,in:RoundedRectangle(cornerRadius:21))
     }
 
-    // Each committed picker selection is one ordered send. Process one temporary representation at a time.
+    // Persist each success immediately, inserting it at its picker position even after a later receipt.
     private func sendPhotos(_ items:[PhotosPickerItem]) async {
         defer { busy = false }
         guard let api = inbox.client else { return }
         let device = api.device.device.id
         let batch = UUID().uuidString
-        var failures: [String] = []
-        for (offset,item) in items.enumerated() {
-            guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
-            inbox.status = "正在发送照片 \(offset+1) / \(items.count)"
+        var successes = IndexSet()
+        var failures = [String?](repeating:nil,count:items.count)
+        var completed = 0
+        inbox.status = "正在发送照片 0 / \(items.count)"
+        await inbox.sendBatch(count:items.count,api:api) { offset in
+            defer {
+                completed += 1
+                if inbox.client?.traffic === api.traffic {
+                    inbox.status = "正在发送照片 \(completed) / \(items.count)"
+                }
+            }
             do {
-                guard let photo = try await item.loadTransferable(type:SelectedPhoto.self) else {
+                guard let photo = try await items[offset].loadTransferable(type:SelectedPhoto.self) else {
                     throw Message("无法读取照片")
                 }
                 defer { ImageSamples.release(photo.url) }
-                guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
+                guard !Task.isCancelled, inbox.client?.traffic === api.traffic else { return }
                 let receipt = try await api.send(file:photo.url,name:photo.url.lastPathComponent,
                                                  op:UUID().uuidString.lowercased())
-                guard inbox.client?.device.device.id == device else { return }
+                guard inbox.client?.traffic === api.traffic else { return }
                 if let receipt {
-                    if items.count > 1 { inbox.photoBatches.add(receipt.id,to:batch,device:device) }
+                    if items.count > 1 {
+                        let position = successes.count(in:0..<offset)
+                        inbox.photoBatches.add(receipt.id,to:batch,device:device,at:position)
+                        successes.insert(offset)
+                    }
                     if let file = receipt.file { await inbox.cache.remember(file,url:photo.url) }
                 }
             } catch {
-                guard !Task.isCancelled, inbox.client?.device.device.id == device else { return }
+                guard !Task.isCancelled, inbox.client?.traffic === api.traffic else { return }
                 if (try? Connection.current()) == nil { inbox.report(error); return }
                 let reason = (error as? Message)?.errorDescription ?? "无法读取或发送照片"
-                failures.append("第 \(offset+1) 张 · "+reason)
+                failures[offset] = "第 \(offset+1) 张 · "+reason
             }
         }
-        guard inbox.client?.device.device.id == device else { return }
+        guard !Task.isCancelled, inbox.client?.traffic === api.traffic else { return }
         inbox.photoBatches.save(batch)
-        inbox.status = failures.joined(separator:"\n")
-        let count = items.count - failures.count
-        if count > 0 {
+        let errors = failures.compactMap { $0 }
+        inbox.status = errors.joined(separator:"\n")
+        if errors.count < items.count {
             await inbox.refresh(force:true)
-            if inbox.client?.device.device.id == device { sent() }
+            if inbox.client?.traffic === api.traffic { sent() }
         }
     }
 

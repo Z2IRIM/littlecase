@@ -3,11 +3,11 @@ import { extname } from 'node:path'
 import { getCACertificates,setDefaultCACertificates } from 'node:tls'
 import { connect,connection,PairingError } from '../plugin/vault.mjs'
 import { InboxCache } from './inbox-cache.mjs'
-import { meter,receiveFile,sendFile } from './transfer-stream.mjs'
+import { meter,receiveFile,receiveThumbnail,sendFile } from './transfer-stream.mjs'
 
 export const root='littlecase://app/'
 export const uuid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/
-const paths=/^\/api\/(?:session|events|query|files|texts|invitations(?:\/[a-f0-9]{64})?|file-policy|devices\/[a-f0-9-]+|operations\/[a-f0-9-]+|items\/[a-f0-9-]+|requests\/[a-f0-9-]+\/responses|files\/[a-f0-9-]+\/preview)$/
+const paths=/^\/api\/(?:session|events|query|files|texts|invitations(?:\/[a-f0-9]{64})?|file-policy|devices\/[a-f0-9-]+|operations\/[a-f0-9-]+|items\/[a-f0-9-]+|requests\/[a-f0-9-]+\/responses|files\/[a-f0-9-]+\/(?:preview|thumbnail))$/
 const csp="default-src 'none'; base-uri 'none'; connect-src 'self'; img-src 'self' blob:; media-src 'self'; style-src 'self'; script-src 'self'; form-action 'none'; frame-ancestors 'none'"
 let owner,cacheRoot,cache,sessionSerial=0
 
@@ -68,6 +68,18 @@ async function inboxResponse(pathname,search,request,headers){
   const path=pathname+search
   const current=owner,local=cache
   const send=body=>fetchOwner(path,{method,headers,signal,...(body?{body,duplex:'half'}:{})})
+  const sample=pathname.match(/^\/api\/files\/([a-f0-9-]+)\/thumbnail$/)
+  if(sample&&method==='GET'&&uuid.test(sample[1])){
+    const id=sample[1]
+    const result=await receiveThumbnail(local,id,signal,options=>{
+      if(!current||current!==owner)throw new Error('连接已变更')
+      return fetchOwner(path,options)
+    })
+    if(![404,415].includes(result.status))return result
+    await result.body?.cancel()
+    if(current!==owner)throw new Error('连接已变更')
+    return downloadFile(id,'/api/files/'+id+'/preview',{signal})
+  }
   if(!local)return send(request.body)
   const file=pathname.match(/^\/api\/files\/([a-f0-9-]+)\/preview$/)
   if(file&&method==='GET')return downloadFile(file[1],path,{method,headers,signal})
@@ -75,6 +87,9 @@ async function inboxResponse(pathname,search,request,headers){
   const session=pathname==='/api/session'&&method==='GET'
   const serial=session?++sessionSerial:sessionSerial
   const upload=pathname==='/api/files'&&method==='POST'&&request.body
+  // Forward only the native HTTP body's length. The renderer's progress hint is not authoritative.
+  const length=request.headers.get('content-length')
+  if(upload&&length&&/^\d+$/.test(length)&&Number.isSafeInteger(Number(length)))headers.set('content-length',length)
   let first=false
   if(query&&!search){
     const filters=await request.clone().json().catch(()=>null)
@@ -145,6 +160,10 @@ export async function route(request) {
       const value=response.headers.get(name)
       if(value)keep.set(name,value)
     }
+    // Preserve byte counts on identity file streams so the local client can detect truncation.
+    const length=response.headers.get('content-length')
+    if(pathname.startsWith('/api/files/')&&response.ok&&!response.headers.has('content-encoding')&&
+       length&&/^\d+$/.test(length))keep.set('content-length',length)
     return new Response(response.body,{status:response.status,headers:keep})
   } catch (error) {
     return Response.json({message:connectionMessage(error)},{status:error instanceof PairingError?400:503})

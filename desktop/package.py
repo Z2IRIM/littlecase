@@ -79,6 +79,7 @@ def bundle(output, mac):
         output.writestr(app+"desktop/main.mjs","import './webview/backend.mjs'\n")
         files += ["desktop/webview/backend.mjs","desktop/webview/stream.mjs"]
     files += ["control/"+name for name in ("entry.py","host.py","provision.py","worker.mjs","storage.mjs")]
+    files += ["server/package.json","server/package-lock.json"]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"server").glob("*.mjs")]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"control/ui/dist").rglob("*") if p.is_file()]
     if "control/ui/dist/index.html" not in files:

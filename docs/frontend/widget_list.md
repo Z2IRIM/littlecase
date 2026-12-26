@@ -1,5 +1,7 @@
 # 前端组件清单
 
+列表缩略图沿用现有的图片组件。iPhone 的[预览队列与并行发送](../../ios/App/TransferQueue.swift)和 Windows 的[传输队列](../../desktop/transfer-stream.mjs)分别管理自动请求。详见[缩略图及原件边界](../planning/streaming-thumbnails.md)。
+
 两端的[传输速率](./inbox-preview.md#传输速率与本地缓存)只用于已配对收件箱。iPhone [标题按钮及菜单](../../ios/App/Home.swift)复用 RoomPress，和设置、下载状态共用[速率视图](../../ios/App/RateMeter.swift)及[按连接分开的文件计数器](../../ios/Shared/FileTraffic.swift)。[加密磁盘缓存](../../ios/App/InboxDisk.swift)由主应用 InboxCache 持有。
 
 Windows [速率表及详情](../../web/src/windows/RateMeter.tsx)复用 RoomDialog 和图标清单。[进度采样](../../desktop/transfer-meter.mjs)在本机 Node.js 进程进行，渲染端只读快照。[文件流](../../desktop/transfer-stream.mjs)及[磁盘缓存](../../desktop/inbox-cache.mjs)只通过现有授权请求路径处理字节。

@@ -25,12 +25,13 @@ struct PhotoBatches {
     }
 
     // Save new acknowledgements even if a later photo fails or the app is interrupted.
-    mutating func add(_ id:String, to batch:String, device:String) {
+    mutating func add(_ id:String, to batch:String, device:String, at index:Int? = nil) {
         guard UUID(uuidString:id) != nil else { return }
         connect(device)
         guard membership[id] == nil else { return }
         membership[id] = batch
-        batches[batch,default:[]].append(id)
+        let count = batches[batch]?.count ?? 0
+        batches[batch,default:[]].insert(id,at:min(index ?? count,count))
         if (batches[batch]?.count ?? 0) > 1 { save(batch) }
     }
 
@@ -53,13 +54,12 @@ struct PhotoBatches {
 
     // Inspect newest-first pages, including unrelated messages interleaved at a page boundary.
     func continues(_ entries:[Entry]) -> Bool {
-        var incomplete = Set<String>()
+        // Publication order can differ from the picker order when two uploads overlap.
+        var counts: [String:Int] = [:]
         for entry in entries {
-            guard let key = membership[entry.id] else { continue }
-            if batches[key]?.first == entry.id { incomplete.remove(key) }
-            else { incomplete.insert(key) }
+            if let key = membership[entry.id] { counts[key,default:0] += 1 }
         }
-        return !incomplete.isEmpty
+        return counts.contains { key,count in count < (batches[key]?.count ?? 0) }
     }
 
     // Only group matching, available originals in the current result. Expired items retain their own rows.

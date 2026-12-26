@@ -87,6 +87,25 @@ actor InboxDisk {
         store(data,as:name)
     }
 
+    // Keep the expiry as the final component for the existing encrypted cache sweep.
+    private func sampleKey(_ file:Attachment) -> String? {
+        guard file.thumbnail == true, file.available, let id = file.id.flatMap(UUID.init(uuidString:)),
+              let expires = file.expires, expires > now, let ms = Int64(exactly:expires) else { return nil }
+        return id.uuidString + ".thumb-v1." + String(ms)
+    }
+
+    // The thumbnail is display-only and cannot populate the original-file cache.
+    func sample(_ file:Attachment) -> Data? {
+        guard let key = sampleKey(file), let data = read(key), data.count <= 128*1024 else { return nil }
+        return data
+    }
+
+    // Only persist a fully received and decoded derivative.
+    func rememberSample(_ file:Attachment, data:Data) {
+        guard let key = sampleKey(file), data.count <= 128*1024 else { return }
+        store(data,as:key)
+    }
+
     // Purge a confirmed unavailable object together with its stale page.
     func remove(_ id:String) {
         guard let prefix = UUID(uuidString:id)?.uuidString, active else { return }

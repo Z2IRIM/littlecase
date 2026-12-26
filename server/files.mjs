@@ -71,6 +71,7 @@ export function cleanup(store, startup = false) {
       }
     }
   }
+  store.thumbnails?.prune()
   const expired = db.prepare("SELECT id,state FROM objects WHERE expires<=? AND state!='removed'").all(Date.now())
   for (const {id,state} of expired) {
     let next = 'removed'
@@ -83,11 +84,13 @@ export function cleanup(store, startup = false) {
   if (expired.some(row=>row.state==='ready')) changed(db,'files')
 }
 
-// Push back on the network between chunks and fsync before publishing any metadata.
+// Coalesce TLS fragments into bounded disk writes. Await each flush and sync before publication.
 async function receive(req, path, maxBytes, guard) {
   const handle = await open(path,'wx',0o600)
   let bytes = 0
-  let prefix = Buffer.alloc(0)
+  const buffer = Buffer.allocUnsafe(128 * 1024)
+  let used = 0
+  let prefix
   let nextCheck = 0
   try {
     for await (const part of req.iterator({destroyOnReturn:false})) {
@@ -97,10 +100,21 @@ async function receive(req, path, maxBytes, guard) {
         guard()
         nextCheck = Date.now()+1000
       }
-      if (prefix.length<8192) prefix = Buffer.concat([prefix,part.subarray(0,8192-prefix.length)])
-      await handle.writeFile(part)
+      let offset = 0
+      while (offset < part.length) {
+        const count = part.copy(buffer,used,offset)
+        offset += count
+        used += count
+        if (used === buffer.length) {
+          prefix ??= Buffer.from(buffer.subarray(0,8192))
+          await handle.writeFile(buffer)
+          used = 0
+        }
+      }
     }
     requireThat(req.complete,'上传中断',400)
+    prefix ??= Buffer.from(buffer.subarray(0,Math.min(used,8192)))
+    if (used) await handle.writeFile(buffer.subarray(0,used))
     await handle.sync()
     return { bytes,prefix }
   } finally { await handle.close() }
@@ -149,13 +163,38 @@ export async function upload(store, actor, req) {
   }
 }
 
-// Support byte ranges for audio/video without exposing a public static file URL.
-export async function download(store, req, res, id, preview) {
+// Recheck the journal and actual regular file even for a cached or conditional response.
+function readable(store,id) {
   const file = fileInfo(store.db,key(id))
   requireThat(file.state==='ready',file.state==='expired'?'文件已过期':'原件不可用',410)
-  requireThat(!preview || file.mime!=='application/octet-stream','仅支持下载',415)
   const path = objectPath(store.files,id)
   requireThat(existsSync(path) && lstatSync(path).size===file.bytes,'原件不可用',410)
+  return {file,path}
+}
+
+// Check authorization again after asynchronous conversion. A thumbnail is never a download receipt.
+export async function thumbnail(store,req,res,id,actor) {
+  const {file,path} = readable(store,id)
+  requireThat(file.thumbnail,'没有缩略图',415)
+  const tag = 'W/"thumb-v1-'+file.id+'"'
+  res.setHeader('ETag',tag)
+  if (req.headers['if-none-match']===tag) {
+    res.writeHead(304).end()
+    return
+  }
+  const bytes = await store.thumbnails.get(file,path)
+  if (res.destroyed) return
+  requireThat(valid(store.db,actor),'设备连接已失效',401)
+  readable(store,id)
+  res.writeHead(200,{'Content-Type':'image/webp','Content-Length':bytes.length,
+    'Content-Security-Policy':"default-src 'none'; sandbox"})
+  res.end(bytes)
+}
+
+// Support byte ranges for audio/video without exposing a public static file URL.
+export async function download(store, req, res, id, preview) {
+  const {file,path} = readable(store,id)
+  requireThat(!preview || file.mime!=='application/octet-stream','仅支持下载',415)
   let start = 0, end = file.bytes-1
   if (req.headers.range) {
     const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range)

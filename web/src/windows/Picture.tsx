@@ -14,6 +14,7 @@ export function Picture({item,images,move,close,notice,message}:Props){
   const file=item.file!
   const view=useRef<HTMLDivElement>(null)
   const img=useRef<HTMLImageElement>(null)
+  const sample=useRef<HTMLCanvasElement>(null)
   const start=useRef<{x:number;y:number;left:number;top:number;blank:boolean}|undefined>(undefined)
   const anchor=useRef<{x:number;y:number;fx:number;fy:number;from?:DOMRect}|undefined>(undefined)
   const closing=useRef(false)
@@ -38,11 +39,24 @@ export function Picture({item,images,move,close,notice,message}:Props){
     anchor.current={x,y,fx,fy,from:pointer?undefined:image.getBoundingClientRect()}
     setZoom(next<=fit?undefined:next)
   }
+  // Bind the transition to this file in the visible pane.
+  function visibleSample(){
+    return Array.from(document.querySelectorAll<HTMLImageElement>('.lw-work img[data-file]'))
+      .find(el=>el.dataset.file===file.id&&el.clientWidth)
+  }
+  // Reuse already displayed pixels while the original streams, without a second request.
+  useLayoutEffect(()=>{
+    const canvas=sample.current,thumb=visibleSample()
+    if(!canvas||!thumb||!thumb.complete||!thumb.naturalWidth||file.expires<=Date.now())return
+    const ratio=Math.min(1,600/Math.max(thumb.naturalWidth,thumb.naturalHeight))
+    canvas.width=Math.max(1,Math.round(thumb.naturalWidth*ratio))
+    canvas.height=Math.max(1,Math.round(thumb.naturalHeight*ratio))
+    canvas.getContext('2d')?.drawImage(thumb,0,0,canvas.width,canvas.height)
+  },[file.id])
   // Animate between the selected thumbnail and its fitted image only while both are visible.
   function fly(back:boolean){
     const image=img.current
-    const thumb=Array.from(document.querySelectorAll<HTMLImageElement>('.lw-work img[data-file]'))
-      .find(el=>el.dataset.file===file.id&&el.clientWidth)
+    const thumb=visibleSample()
     if(!image||!thumb||matchMedia('(prefers-reduced-motion: reduce)').matches)return
     const small=thumb.getBoundingClientRect(),large=image.getBoundingClientRect()
     const area=thumb.closest('.lw-stream,.lw-results')?.getBoundingClientRect()
@@ -138,13 +152,15 @@ export function Picture({item,images,move,close,notice,message}:Props){
       onClick={e=>{
         const p=start.current
         start.current=undefined
-        if(p?.blank&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=5&&!(e.target as Element).closest('img,button'))dismiss()
+        if(p?.blank&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<=5&&!(e.target as Element).closest('img,canvas,button'))dismiss()
       }}>
       {images.length>1&&<button className="lw-nav" {...label('上一张')} disabled={index<=0} onClick={()=>step(-1)}><Icon name="prev"/></button>}
       <div className="lw-vport" ref={view}>
+        {!error&&!natural.w&&file.thumbnail&&<canvas ref={sample} width={0} height={0} aria-hidden="true"
+          style={{margin:'auto',maxWidth:'100%',maxHeight:'100%',objectFit:'contain'}}/>}
         {error?<div className="lw-empty">无法预览，请检查文件状态或下载原件</div>:
-          <img className={'lw-original'+(scale>fit?' lw-large':'')} ref={img} draggable={false} src={preview(file)} alt={file.name}
-            style={{width,height}} onError={()=>fail(true)} onDoubleClick={()=>change(scale>fit?fit/scale:fit===1?2:1/scale)}
+          <img className={'lw-original'+(scale>fit?' lw-large':'')} ref={img} draggable={false} fetchPriority="high" src={preview(file)} alt={file.name}
+            style={natural.w?{width,height}:{display:'none'}} onError={()=>fail(true)} onDoubleClick={()=>change(scale>fit?fit/scale:fit===1?2:1/scale)}
             onLoad={e=>measure({w:e.currentTarget.naturalWidth,h:e.currentTarget.naturalHeight})}/>}
       </div>
       {images.length>1&&<button className="lw-nav" {...label('下一张')} disabled={index>=images.length-1} onClick={()=>step(1)}><Icon name="next"/></button>}

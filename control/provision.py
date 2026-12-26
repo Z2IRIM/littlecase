@@ -16,6 +16,7 @@ import ssl
 import subprocess
 import sys
 import time
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -25,13 +26,13 @@ CONSOLE = BASE/'console'
 PENDING = BASE/'pending.json'
 DATA = Path('/var/lib/littlecase')
 RUNTIME = BASE/'runtime/node'
-VERSION = '0.9.0'
+VERSION = '0.10.0'
 RELEASE = BASE/'releases'/VERSION
 NODE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 EDGE = 'caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0'
 ENV = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LANG='C.UTF-8', DEBIAN_FRONTEND='noninteractive')
-ALLOWED = {'server/'+k+'.mjs' for k in 'admin agents data devices events files http inbox input main maintenance push updates'.split()}
-ALLOWED.update({'control/entry.py','control/host.py','control/worker.mjs','control/storage.mjs','LICENSE'})
+ALLOWED = {'server/'+k+'.mjs' for k in 'admin agents data devices events files http inbox input main maintenance push thumbnails updates'.split()}
+ALLOWED.update({'server/package.json','server/package-lock.json','control/entry.py','control/host.py','control/worker.mjs','control/storage.mjs','LICENSE'})
 
 
 class Problem(Exception):
@@ -160,6 +161,37 @@ def stage(files):
             require(folder.resolve()==folder and folder.stat().st_uid==0)
             folder.chmod(0o755)
         atom(dest,body,0o644)
+    install_image_runtime()
+
+
+def install_image_runtime():
+    """Install locked prebuilt binaries before switching the service. Never mount user data."""
+    server = RELEASE/'server'
+    modules = server/'node_modules'
+    docker = ['/usr/bin/docker','run','--rm','--pull','never','--read-only','--cap-drop','ALL',
+              '--user','65534:65534','--security-opt','no-new-privileges','-w','/runtime']
+    require(not modules.is_symlink())
+    if not modules.exists():
+        with tempfile.TemporaryDirectory(dir=RELEASE,prefix='.install-') as folder:
+            # Keep the host parent private even when other services share the container UID.
+            stage = Path(folder)/'runtime'
+            stage.mkdir(mode=0o700)
+            os.chown(stage,65534,65534)
+            for name in ('package.json','package-lock.json'):
+                atom(stage/name,(server/name).read_bytes(),0o644)
+            run(*docker,'--tmpfs','/tmp:rw,nosuid,nodev','-v',str(stage)+':/runtime:rw',
+                NODE,'npm','ci','--cache=/tmp/npm','--ignore-scripts','--include=optional',
+                '--no-audit','--no-fund','--no-bin-links',timeout=480)
+            tree = stage/'node_modules'
+            require(tree.is_dir() and tree.resolve()==tree)
+            for item in [tree,*tree.rglob('*')]:
+                require(not item.is_symlink() and (item.is_file() or item.is_dir()))
+                os.chown(item,0,0)
+                item.chmod(0o755 if item.is_dir() else 0o644)
+            tree.rename(modules)
+    require(modules.is_dir() and modules.stat().st_uid==0)
+    run(*docker,'--network','none','-v',str(server)+':/runtime:ro',NODE,
+        'node','--input-type=module','-e',"import './thumbnails.mjs'",timeout=30)
 
 
 def launcher():
@@ -254,7 +286,7 @@ def file_hash(path):
 def upgrade(q, *, configure=None):
     """Apply a trusted local adapter, if supplied, inside the same program rollback boundary."""
     current,origin=instance()
-    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0'),'changed')
+    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0','0.9.0'),'changed')
     require(not PENDING.exists() and not CONSOLE.is_symlink() and not COMPOSE.is_symlink())
     original=COMPOSE.read_bytes()
     old=(str(current)+':/app:ro').encode()

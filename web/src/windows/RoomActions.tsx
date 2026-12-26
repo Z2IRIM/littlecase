@@ -42,6 +42,11 @@ export function preview(file:Stored){
   return '/api/files/'+file.id+'/preview'
 }
 
+// Only list surfaces select a derivative. Reader, copy and save always request the full file.
+export function thumbnail(file:Stored){
+  return file.thumbnail?'/api/files/'+file.id+'/thumbnail':preview(file)
+}
+
 // Re-encode one decoded frame at the original dimensions, never the displayed thumbnail.
 async function copyPicture(file:Stored,notice:Notice){
   try{

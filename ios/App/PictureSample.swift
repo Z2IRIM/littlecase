@@ -6,7 +6,8 @@ extension Attachment {
     var available: Bool {
         state == "ready" && id != nil && (expires ?? .infinity) > Date().timeIntervalSince1970*1000
     }
-    var autoSample: Bool { isPicture && (bytes ?? 0) > 0 && (bytes ?? .max) <= 6_000_000 }
+    var canSampleOriginal: Bool { isPicture && (bytes ?? 0) > 0 && (bytes ?? .max) <= 6_000_000 }
+    var autoSample: Bool { isPicture && (thumbnail == true || canSampleOriginal) }
     var missing: Bool { !available && state != "expired" && !(state == "ready" && expires != nil) }
     var availability: String {
         if available { return size + " · " + ((name as NSString).pathExtension.uppercased().nonEmptyValue ?? "文件") }

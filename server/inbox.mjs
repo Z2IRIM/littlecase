@@ -41,6 +41,8 @@ export function fileInfo(db, id) {
   const file = db.prepare('SELECT id,name,bytes,mime,created,expires,state FROM objects WHERE id=?').get(id)
   if (!file) return {id,state:'missing'}
   if (file.expires <= Date.now()) file.state='expired'
+  // Older servers omit this flag. Tiny originals already cost less than an extra preview.
+  if (file.state==='ready' && file.bytes>32768 && /^image\/(jpeg|png|gif|webp)$/.test(file.mime)) file.thumbnail=true
   return file
 }
 

@@ -277,22 +277,28 @@ import UserNotifications
 
     // Send all picked files independently and report each actual publication result.
     func upload(_ files: [URL]) async {
-        guard let client else { return }
-        var failures: [String] = []
-        for file in files {
-            guard !Task.isCancelled, self.client?.device.device.id == client.device.device.id else { return }
-            status = "正在发送 "+file.lastPathComponent
+        guard let api = client else { return }
+        var failures = [String?](repeating:nil,count:files.count)
+        var completed = 0
+        status = files.count == 1 ? "正在发送 "+files[0].lastPathComponent : "正在发送文件 0 / \(files.count)"
+        await sendBatch(count:files.count,api:api) { [self] index in
+            let file = files[index]
             do {
-                try await client.send(file:file,name:file.lastPathComponent,op:UUID().uuidString.lowercased())
+                try await api.send(file:file,name:file.lastPathComponent,op:UUID().uuidString.lowercased())
             } catch {
+                guard !Task.isCancelled, self.client?.traffic === api.traffic else { return }
                 report(error)
-                failures.append(file.lastPathComponent+" · "+self.error)
+                failures[index] = file.lastPathComponent+" · "+self.error
             }
+            guard self.client?.traffic === api.traffic else { return }
+            completed += 1
+            if files.count > 1 { status = "正在发送文件 \(completed) / \(files.count)" }
         }
-        guard self.client?.device.device.id == client.device.device.id else { return }
-        status = failures.joined(separator:"\n")
-        let sent = files.count - failures.count
-        roomNotice = failures.isEmpty ? "已发送 \(sent) 个文件" : "已发送 \(sent) 个，\(failures.count) 个未发送"
+        guard !Task.isCancelled, self.client?.traffic === api.traffic else { return }
+        let errors = failures.compactMap { $0 }
+        status = errors.joined(separator:"\n")
+        let sent = files.count - errors.count
+        roomNotice = errors.isEmpty ? "已发送 \(sent) 个文件" : "已发送 \(sent) 个，\(errors.count) 个未发送"
         await refresh(force:true)
     }
 

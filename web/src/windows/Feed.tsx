@@ -1,7 +1,7 @@
 import {Fragment,useLayoutEffect,useRef,useState} from 'react'
 import {types,size,stamp,type Item,type Notice,type Session} from '../api'
 import {useTimeline} from '../Timeline'
-import {Actions,Icon,label,preview} from './RoomActions'
+import {Actions,Icon,label,thumbnail} from './RoomActions'
 import {Avatar} from './Preferences'
 
 export type Inspect=(item:Item,items:Item[])=>void
@@ -33,7 +33,7 @@ function Entry({item,history,open,notice}:{item:Item;history?:boolean;open:()=>v
   const status=item.status&&({submitted:'已提交',received:'已送达',cancelled:'已撤销',open:'待回复'})[item.status]
   const detail=file?(file.state==='ready'?size(file.bytes)+' · '+ext:file.state==='expired'?'已过期':'原件缺失'):
     [types[item.type],status].filter(Boolean).join(' · ')
-  const picture=image&&<img data-file={file.id} loading="lazy" decoding="async" src={preview(file)} alt={file.name} draggable={false}/>
+  const picture=image&&<img data-file={file.id} loading="lazy" decoding="async" fetchPriority="low" src={thumbnail(file)} alt={file.name} draggable={false}/>
   if(history||(!image&&item.type!=='text'))return <div className={history?'lw-hline':'lw-bubble lw-file'}>
     <button className="lw-open" onClick={open} {...label(item.title)}>
       <span className={'lw-badge '+(agent?'lw-bot':file?(ext==='PDF'?'lw-pdf':''):'lw-note')}>

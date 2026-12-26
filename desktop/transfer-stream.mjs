@@ -107,3 +107,59 @@ async function requestFile(cache,id,file,options,headers,send,bytes){
   const stream=measured(response.body,job,capacity,data=>cache.store(file,data))
   return new Response(stream,{status:response.status,headers:response.headers})
 }
+
+const queue=[]
+let activeSamples=0
+
+// Limit automatic reads through the end of each body. Explicit opens and saves bypass this queue.
+function releaseSample(){
+  const next=queue.shift()
+  if(next)next()
+  else activeSamples--
+}
+
+// Discard stale scrolling requests before opening another connection.
+async function reserveSample(signal){
+  signal?.throwIfAborted()
+  if(activeSamples<2){activeSamples++;return}
+  await new Promise((resolve,reject)=>{
+    const grant=()=>{signal?.removeEventListener('abort',abort);resolve()}
+    const abort=()=>{queue.splice(queue.indexOf(grant),1);reject(signal.reason)}
+    queue.push(grant)
+    signal?.addEventListener('abort',abort,{once:true})
+  })
+}
+
+// Revalidate a separately encrypted derivative without advertising it as an original.
+export async function receiveThumbnail(cache,id,signal,send){
+  await reserveSample(signal)
+  let streaming=false
+  try{
+    const file=cache?.file(id)
+    const bytes=await cache?.sample(file)
+    signal?.throwIfAborted()
+    const tag='W/"thumb-v1-'+id+'"'
+    const response=await send({headers:bytes?{'If-None-Match':tag}:{},signal})
+    if(response.status===410)cache?.forget(id)
+    if(response.status===304){
+      if(!bytes||response.headers.get('etag')!==tag||!cache.canSample(file))throw new Error('无法核对缩略图')
+      return new Response(bytes,{headers:{'Content-Type':'image/webp','Content-Length':String(bytes.length)}})
+    }
+    if(!response.ok)return response
+    const length=Number(response.headers.get('content-length'))
+    if(response.status!==200||!response.body||response.headers.get('content-type')!=='image/webp'||
+       !Number.isSafeInteger(length)||length<=0||length>128*1024){
+      await response.body?.cancel()
+      throw new Error('缩略图无效')
+    }
+    const job=meter.start('down',file?.name||'缩略图',length)
+    const retain=cache?.canSample(file)&&response.headers.get('etag')===tag
+    const stream=measured(response.body,job,retain?length:0,data=>cache.storeSample(file,data))
+    const result=new Response(stream,{headers:response.headers})
+    streaming=true
+    void finished(stream,{cleanup:true}).then(releaseSample,releaseSample)
+    return result
+  }finally{
+    if(!streaming)releaseSample()
+  }
+}

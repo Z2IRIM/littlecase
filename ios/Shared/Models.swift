@@ -35,6 +35,7 @@ struct Attachment: Decodable, Hashable {
     let expires: Double?
     let mime: String?
     let state: String
+    var thumbnail: Bool? = nil
 
     var size: String {
         ByteCountFormatter.string(fromByteCount: bytes ?? 0, countStyle: .decimal)

@@ -111,7 +111,7 @@ export class InboxCache {
         continue
       }
       const prior=this.file(file.id)
-      const same=prior&&prior.expires===file.expires&&prior.bytes===file.bytes&&prior.created===file.created
+      const same=prior&&prior.expires===file.expires&&prior.bytes===file.bytes&&prior.created===file.created&&prior.thumbnail===file.thumbnail
       this.#files.delete(file.id)
       this.#files.set(file.id,same?prior:file)
       if(this.#files.size>1024)this.#files.delete(this.#files.keys().next().value)
@@ -143,6 +143,25 @@ export class InboxCache {
   // Only UUIDs and server expiry timestamps participate in file paths.
   file(id){return this.#files.get(id)}
 
+  // Preview bytes share the encrypted disk budget but never the key of the original.
+  canSample(file){
+    return this.#active&&file?.thumbnail===true&&this.file(file.id)===file&&
+      Number.isSafeInteger(file.expires)&&file.expires>this.#now()
+  }
+
+  // A local sample is only reusable after the thumbnail endpoint validates it.
+  async sample(file){
+    if(!this.canSample(file))return
+    const bytes=await this.#read(file.id+'.'+file.expires+'.thumb-v1')
+    if(this.canSample(file)&&bytes?.length&&bytes.length<=128*1024)return bytes
+  }
+
+  // Persist complete WebP bytes only after the stream closes.
+  async storeSample(file,bytes){
+    if(this.canSample(file)&&bytes.length>0&&bytes.length<=128*1024)
+      await this.#write(file.id+'.'+file.expires+'.thumb-v1',bytes)
+  }
+
   // Do not buffer arbitrary media, byte ranges or large file transfers.
   eligible(file){
     return this.#active&&file&&this.file(file.id)===file&&Number.isSafeInteger(file.expires)&&
@@ -168,7 +187,9 @@ export class InboxCache {
     if(!file)return
     void this.#enqueue(async()=>{
       await unlink(join(this.#dir,'room')).catch(()=>{})
-      if(Number.isSafeInteger(file.expires))await unlink(join(this.#dir,id+'.'+file.expires)).catch(()=>{})
+      if(Number.isSafeInteger(file.expires)){
+        for(const suffix of ['','.thumb-v1'])await unlink(join(this.#dir,id+'.'+file.expires+suffix)).catch(()=>{})
+      }
     })
   }
 

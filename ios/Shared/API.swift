@@ -93,7 +93,7 @@ private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @un
         defer { completion = nil; startLock.withLock { self.task = nil } }
         guard !oversized, error == nil, let response = task.response, let staged else {
             if case .success(let url) = staged { try? FileManager.default.removeItem(at:url) }
-            if oversized { completion?.resume(throwing:Message("下载内容超过声明大小，请重新检查更新")) }
+            if oversized { completion?.resume(throwing:Message("下载内容超过允许大小")) }
             else { completion?.resume(throwing:error ?? URLError(.badServerResponse)) }
             return
         }
@@ -239,6 +239,40 @@ struct API {
             try? FileManager.default.removeItem(at:tmp)
             throw error
         }
+    }
+
+    // Use the same checked download delegate as originals, with a strict thumbnail byte ceiling.
+    func sample(_ file:Attachment, cached:Data?) async throws -> Data? {
+        guard let id = file.id, UUID(uuidString:id) != nil, let bytes = file.bytes, bytes > 0,
+              file.state == "ready", file.thumbnail == true else { throw OriginalUnavailable() }
+        var route = request("files/"+id+(cached == nil ? "/thumbnail" : "/content"))
+        route.cachePolicy = .reloadIgnoringLocalCacheData
+        if cached != nil { route.setValue("bytes=0-0",forHTTPHeaderField:"Range") }
+        let job = cached == nil ? traffic.start(.down,name:file.name,total:nil) : nil
+        defer { if let job { traffic.finish(job) } }
+        let (tmp,response) = try await OriginalRequest(maximumBytes:128*1024) { count in
+            if let job { traffic.update(job,bytes:count) }
+        }.run(route,pool:Self.network)
+        defer { try? FileManager.default.removeItem(at:tmp) }
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 410 { throw OriginalUnavailable() }
+        if cached == nil && [404,415].contains(http.statusCode) { return nil }
+        try check(http)
+        let size = try tmp.resourceValues(forKeys:[.fileSizeKey]).fileSize
+        if let cached {
+            guard http.statusCode == 206, size == 1,
+                  http.value(forHTTPHeaderField:"Content-Range") == "bytes 0-0/\(bytes)" else {
+                throw URLError(.badServerResponse)
+            }
+            return cached
+        }
+        guard http.statusCode == 200, http.mimeType == "image/webp",
+              let size, size > 0, size <= 128*1024, Int64(size) == http.expectedContentLength else {
+            throw URLError(.badServerResponse)
+        }
+        if let job { traffic.update(job,bytes:Int64(size),total:Int64(size)) }
+        return try Data(contentsOf:tmp)
     }
 
     // Report whether the validated bytes came from disk or a complete replacement response.
