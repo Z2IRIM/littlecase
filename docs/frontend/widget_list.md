@@ -8,7 +8,7 @@ iPhone 的 [Home](../../ios/App/Home.swift) 负责标题菜单、三页状态保
 
 iPhone [关于 LittleCase](../../ios/App/UpdatePanel.swift)读取[更新状态](../../ios/App/AppUpdates.swift)和[版本及校验逻辑](../../ios/App/UpdateRelease.swift)，复用原件下载的无重定向传输、临时文件释放、系统分享和存储选择器。更新包不计入已下载的聊天附件。
 
-Windows [关于 LittleCase](../../web/src/windows/UpdatePanel.tsx)复用 RoomDialog、Icon 和设置行。[后台更新状态](../../desktop/updates.mjs)负责设备隔离与下载，[清单校验](../../desktop/update-release.mjs)和[已安装的解包助手](../../desktop/install-update.cs)控制升级。页面只发固定动作，不接触下载地址、令牌和安装路径。
+Windows [设置中的检查更新行](../../web/src/windows/Preferences.tsx)从 [WindowsRoom](../../web/src/windows/WindowsRoom.tsx) 打开原有[关于 LittleCase](../../web/src/windows/UpdatePanel.tsx)面板，复用 RoomDialog 和 Icon。手动检查仅由点击触发，避免面板重绘时再次查询。[后台更新状态](../../desktop/updates.mjs)负责设备隔离与下载，[清单校验](../../desktop/update-release.mjs)和[已安装的解包助手](../../desktop/install-update.cs)控制升级。页面只发固定动作，不接触下载地址、令牌和安装路径。
 
 [本机头像](../../ios/App/AvatarSheet.swift)与 DeviceAvatar 共用本地动物资源。room 和历史按[本机照片批次](../../ios/App/PhotoBatches.swift)展示条目，[缩略图和照片堆](../../ios/App/PictureSample.swift)负责限高与实际图像裁圆角，[全屏看图](../../ios/App/PhotoGallery.swift)负责页码、翻页和下拉关闭。三处共用[当前连接的缓存](../../ios/App/InboxCache.swift)。
 

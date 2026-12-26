@@ -1,6 +1,6 @@
 # 桌面应用
 
-Windows 0.8.2 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
+Windows 0.8.3 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
 
 ## 安装与使用
 
@@ -29,7 +29,8 @@ Windows 0.8.2 内置服务端 0.9.0，已[移除收件箱备份和恢复](../pla
 
 0.5.0 及更早版本需按上面的方法手动安装一次 0.6.0 或更新版。退出旧托盘进程，从开始菜单启动新版本，保留原有配对和管理资料。
 
-- 已配对设备进入「设置 → 关于 LittleCase」。启动、回到托盘面板或重连时自动检查，成功检查后的 24 小时内跳过。可关闭自动检查，也可点刷新图标随时查询。出现新版时设置图标显示圆点。
+- 0.8.3 起，已配对设备在「设置」的「应用」分组直接点「检查更新」，打开「关于 LittleCase」面板并立即查询。正在检查、下载、等待安装或安装时只显示当前任务。0.6.0 至 0.8.2 的入口是「关于 LittleCase」，点进去再按刷新图标检查。
+- 启动、回到托盘面板或重连时默认自动检查，成功检查后的 24 小时内跳过。关闭自动检查后仍可手动查询。出现新版时设置图标显示圆点。
 - 按向下箭头下载，方形按钮取消。收起面板可继续下载，退出应用将丢弃临时包。清单签名和整包摘要通过后，确认「安装并重启」才会切换。先处理草稿、待发附件和进行中的传输。
 - 安装在当前用户的 Programs 下，保留原版本，更新开始菜单和已有的统一服务管理快捷方式。从 ZIP 直接运行也会安装到该目录，原解压目录不会被覆盖。出现问题可完全退出后运行旧目录的 LittleCase.exe。
 - 客户端升级与管理页的服务升级独立。发布和校验流程见[运行手册](../service/operations.md#发布客户端稳定版)。

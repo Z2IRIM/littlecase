@@ -93,6 +93,12 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
     notice('')
     select({id:item.id,initial,images:initial?items.filter(picture):[]})
   }
+  // A deliberate check bypasses the daily timer. Reopening a running or verified update preserves it.
+  function openPreference(next:Sheet){
+    open(next)
+    if(next!=='updates'||!updates.state)return
+    if(['idle','latest','empty','offer'].includes(updates.state.phase))void updates.command('check')
+  }
   // Never alter the underlying draft or scroll position when dismissing a detail.
   function close(){
     select(undefined)
@@ -137,7 +143,7 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
             <div className="lw-head"><h1>设置</h1>{meter}</div>
             {page==='settings'&&<Preferences session={session} online={online} desktop={desktop}
               update={updates.state?.offer?'有新版本':updates.state?.current}
-              open={open} manage={manage} migrate={migrate} notice={notice} value={appearance.value} count={rates.jobs.length}/>}
+              open={openPreference} manage={manage} migrate={migrate} notice={notice} value={appearance.value} count={rates.jobs.length}/>}
           </section>
         </div>
       </div>

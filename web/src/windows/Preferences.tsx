@@ -88,7 +88,7 @@ export function Preferences({session,online,desktop,open,manage,migrate,notice,v
       {row('history','文件规则',session.policy.hours+' 小时 · '+session.policy.mb+' MB',()=>open('rules'))}
     </div>
     {update&&<><h3 className="lw-group-title">应用</h3><div className="lw-set">
-      {row('info','关于 LittleCase',update,()=>open('updates'))}
+      {row('retry','检查更新',update,()=>open('updates'))}
     </div></>}
     {(desktop.admin||desktop.legacy)&&<>
       <h3 className="lw-group-title">管理</h3><div className="lw-set">

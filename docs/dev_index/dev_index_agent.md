@@ -2,7 +2,7 @@
 
 G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
-- [Windows 0.8.2 传输显示与缓存验证、原生窗口圆角、WebView2 宿主及回退](../planning/windows-webview2.md)
+- [Windows 0.8.3 设置页检查更新、传输显示与缓存验证、原生窗口圆角、WebView2 宿主及回退](../planning/windows-webview2.md)
 - [服务端 0.9.0 与 Windows 0.7.0 移除数据备份、原件到期清理及兼容边界](../planning/expiry-09.md)
 - [私有服务运行、配对、存储和维护](../service/operations.md)
 - 每次交付 iPhone 或 Windows 稳定版，默认[发布到私有更新源并回读验收](../service/operations.md#发布客户端稳定版)。另见 [Windows 首次安装与更新](../frontend/desktop.md#windows-客户端更新)、[双端发布验证和回退](../planning/client-updates.md)。
