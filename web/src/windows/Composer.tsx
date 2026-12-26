@@ -4,7 +4,7 @@ import {useUploads} from '../Transfers'
 import {ActiveTransfers,Icon,label} from './RoomActions'
 
 // Keep files staged until explicit send. Text and file operations have separate receipts.
-export function Composer({active,policy,done,notice}:{active:boolean;policy:Policy;done:()=>void;notice:Notice}){
+export function Composer({active,policy,done,notice,dirty}:{active:boolean;policy:Policy;done:()=>void;notice:Notice;dirty:(value:boolean)=>void}){
   const [draft,edit]=useState('')
   const [busy,sending]=useState(false)
   const [pending,stage]=useState<File[]>([])
@@ -17,6 +17,8 @@ export function Composer({active,policy,done,notice}:{active:boolean;policy:Poli
   const op=useRef('')
   const {queue,setQueue,change,add}=useUploads(done)
   const transfers=useContext(ActiveTransfers)
+  useEffect(()=>dirty(!!draft||busy||pending.length>0||queue.some(j=>j.state!=='已发送'&&j.state!=='已取消')),
+    [dirty,draft,busy,pending,queue])
 
   // The renderer can finish handing bytes to Electron long before the network write completes.
   function uploadLabel(op:string){

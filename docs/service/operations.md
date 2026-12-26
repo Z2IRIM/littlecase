@@ -48,6 +48,23 @@ npm run build
 4. 使用两台设备分别配对，核对双向收发和撤销。活跃连接后台续期，当前工程参数为 90 天有效、剩余不足 30 天续期。已经过期或被撤销的设备须重新配对。
 5. 全部设备丢失时，从服务管理端执行 `npm run admin -- reset-connections --revoke-all` 撤销全部连接及未用配对码，再运行 `pair`。仅在确需重置所有设备时执行。
 
+## 发布客户端稳定版
+
+后续 iPhone、Windows 正式交付的更新默认都发布到已核对的私有稳定源。每个平台独立升版、发布和验收。预览、调试副本及测试构建不进此通道。发布只更新清单和安装包，无需重启，不向 room 发消息，也不会自动安装到设备。
+
+1. 核对发行源码、版本、构建结果与本次验证，保存构建机独立取得的 SHA-256，按平台在 `docs/releases/` 记录 UTF-8 说明。Windows 管理电脑沿用同一实例的本机 SSH 文件密钥配置、公钥绑定和所有者配对。发布工具只在源码目录运行。确认服务端支持目标通道，Windows 要求 0.8.0 起。
+2. 按平台执行下方命令，变量分别为已核对的安装包、构建摘要与说明路径。每次只运行要发布的平台。Windows 的[签名脚本](../../scripts/sign-windows.ps1)从本机 CNG 打开发行密钥，生成同名 ZIP 的 `.json` 清单。私钥不可导出，应用只内置[公钥](../../desktop/update-key.json)。保留原签名电脑和系统用户，日常发布不可重新初始化密钥。丢失密钥时停发 Windows 更新，需要通过可信渠道手动安装带新公钥的版本。
+
+```powershell
+node scripts/publish-release.mjs publish ios $Ipa $IpaHash $IosNotes
+
+./scripts/sign-windows.ps1 -Archive $Zip -SHA256 $ZipHash -Notes $WindowsNotes
+node scripts/publish-release.mjs publish windows $Zip $ZipHash $WindowsNotes
+```
+
+3. [本机发布入口](../../scripts/publish-release.mjs)核对配对和管理来源，[接收程序](../../scripts/publish-managed.py)复核容器只读挂载、传输摘要和版本。它与服务升级共用互斥锁，按摘要保存完整原件后原子切换清单。版本倒退、同版本替换及未完整接收均不会切换。发布完成后自动验证两条匿名请求均为 401、已配对清单和完整文件摘要。每次正常发布会传输两次安装包大小的流量，上传和回读各一次。若网络中断或结果不明，先把命令的 `publish` 换成 `verify` 只读复核。
+4. 服务 0.8.0 的受管升级同时保留两个通道的当前原件与清单。私有文件位于应用只读挂载的 `ios-updates/` 和 `windows-updates/`，不要放入静态站点。Windows 仅允许设备读取 `GET /api/updates/windows/stable` 和当前摘要的 `GET /api/updates/windows/<sha256>.zip`。ZIP 上限 512 MiB，清单上限 32 KiB，更新说明上限 8192 字节。发布记录和回退见[双端验证](../planning/client-updates.md)。
+
 ## 发布 iPhone 更新
 
 服务端 0.6.0 起支持私有稳定版源。发布权限由主机文件系统控制。API 不提供上传更新、写入清单或更改下载来源的入口。仅在信任已配对实例及其管理员时才安装。
@@ -59,7 +76,7 @@ npm run build
 python3 -I -B publish-ios.py "$SERVICE_ROOT" "$IPA_FILE" "$BUILD_SHA256" "$RELEASE_NOTES" --group littlecase
 ```
 
-- 在同一实例上串行发布。脚本检查三个 iPhoneOS 目标、标识、版本、构建号、最低系统版本及包摘要。在服务目录创建与 `server/` 同级的 `ios-updates/`，先写入以 SHA-256 命名的原件，再原子替换 `stable.json`。同版同构建不允许替换内容。仅发布 IPA 无需重启。切换服务程序目录时，在新目录重新发布经核对的 IPA，保留旧目录以便回退。收件箱备份和过期清理均不包含此目录。
+- 在同一实例上串行发布。脚本检查三个 iPhoneOS 目标、标识、版本、构建号、最低系统版本及包摘要。在服务目录创建与 `server/` 同级的 `ios-updates/`，先写入以 SHA-256 命名的原件，再原子替换 `stable.json`。同版同构建不允许替换内容。仅发布 IPA 无需重启。受管升级自 0.7.0 起保留当前 IPA。手动切换目录需复核并迁移更新源，保留旧目录以便回退。收件箱备份和过期清理均不包含此目录。
 - [读取接口](../../server/updates.mjs)沿用设备授权。已配对所有者通过 `GET /api/updates/ios/stable` 读取版本、构建号、最低 iOS、原始包标识、字节数、SHA-256 及说明。下载使用 `GET /api/updates/ios/<sha256>.ipa`，只能访问当前清单对应的包。工具凭据、网页会话和匿名请求均无权下载。无发布或请求旧摘要返回 404。说明限 8192 个 UTF-8 字节，清单限 32 KiB，IPA 限 256 MiB。
 - 发布后用已配对客户端核对清单和整包摘要，并验证匿名请求返回 401。客户端核对的摘要来自同一 HTTPS 实例。若管理员权限或实例已被入侵，应暂停安装，独立核对构建来源与设备授权。
 

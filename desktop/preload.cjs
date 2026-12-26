@@ -11,6 +11,8 @@ function observe(channel,handler){
 contextBridge.exposeInMainWorld('littlecase',{
   ...process.platform==='win32'?{
     rates:()=>ipcRenderer.invoke('rates'),
+    release:op=>ipcRenderer.invoke('release',op),
+    onRelease:handler=>observe('release-state',handler),
     panel:name=>ipcRenderer.invoke('panel',name),
     copyImage:bytes=>ipcRenderer.invoke('copy-image',bytes),
     onPanelShow:callback=>observe('panel-show',callback),

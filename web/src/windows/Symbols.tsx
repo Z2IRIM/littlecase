@@ -34,6 +34,8 @@ export function Symbols(){
       <symbol id="lw-wave" viewBox="0 0 24 24"><path d="M2 13h4l3-8 5 14 3-9 2 3h3"/></symbol>
       <symbol id="lw-find" viewBox="0 0 24 24"><circle cx="10.4" cy="10.4" r="7.3"/><path d="m16 16 5 5"/></symbol>
       <symbol id="lw-filter" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></symbol>
+      <symbol id="lw-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+      <symbol id="lw-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
       <symbol id="lw-ok" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
       <symbol id="lw-fit" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5"/><rect x="7" y="8" width="10" height="8" rx="1"/></symbol>
       <symbol id="lw-doc" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 13h6M9 17h4"/></symbol>

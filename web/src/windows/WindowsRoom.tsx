@@ -10,6 +10,7 @@ import {picture} from './Picture'
 import {ActiveTransfers,Icon,label} from './RoomActions'
 import {Symbols} from './Symbols'
 import {RateButton,RatePanel,useRates} from './RateMeter'
+import {UpdatePanel,useUpdates} from './UpdatePanel'
 import './room.css'
 import './overlays.css'
 import './compact.css'
@@ -44,6 +45,9 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
   const shell=useRef<HTMLDivElement>(null)
   const appearance=useAppearance()
   const rates=useRates()
+  const updates=useUpdates(online,session.id)
+  const [dirty,setDirty]=useState(false)
+  const installing=updates.state?.phase==='installing'
   const meter=<RateButton rates={rates} open={()=>open('rates')}/>
   const modal=!!sheet||!!selection
   useEffect(()=>{
@@ -108,7 +112,8 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
           <div className="lw-brand"><svg width="25" height="25" aria-label="LittleCase"><use href="#lw-brand"/></svg></div>
           <span className="lw-track"/>
           {pages.map(([key,title,icon])=><button key={key} {...label(title)} aria-current={page===key?'page':undefined}
-            onClick={()=>{if(key==='history')visited(true);go(key)}}><Icon name={icon}/></button>)}
+            onClick={()=>{if(key==='history')visited(true);go(key)}}><Icon name={icon}/>
+            {key==='settings'&&updates.state?.offer&&<span className="lw-upgrade-dot" aria-label="有新版本"/>}</button>)}
         </nav>
         <div className="lw-content">
           <section data-pane="room" aria-label="room" hidden={page!=='room'}>
@@ -122,7 +127,7 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
             </div>
             <Feed session={session} revision={revision} notice={notice} inspect={inspect} choose={()=>open('avatar')}
               avatar={appearance.value.avatars?appearance.value.avatar:undefined}/>
-            <Composer active={!modal&&page==='room'} policy={session.policy} done={refresh} notice={notice}/>
+            <Composer active={!modal&&page==='room'} policy={session.policy} done={refresh} notice={notice} dirty={setDirty}/>
           </section>
           <section data-pane="history" aria-label="历史" hidden={page!=='history'}>
             <div className="lw-head"><h1>历史</h1>{meter}</div>
@@ -131,11 +136,14 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
           <section data-pane="settings" aria-label="设置" hidden={page!=='settings'}>
             <div className="lw-head"><h1>设置</h1>{meter}</div>
             {page==='settings'&&<Preferences session={session} online={online} desktop={desktop}
+              update={updates.state?.offer?'有新版本':updates.state?.current}
               open={open} manage={manage} migrate={migrate} notice={notice} value={appearance.value} count={rates.jobs.length}/>}
           </section>
         </div>
       </div>
-      {sheet==='rates'?<RatePanel rates={rates} close={close}/>:sheet&&(sheet==='appearance'||sheet==='avatar'?<AppearanceDialog avatar={sheet==='avatar'} {...appearance} close={close} message={message}/>:
+      {sheet==='updates'?updates.state&&<UpdatePanel state={updates.state} command={updates.command}
+        close={()=>{if(!installing)close()}} dirty={dirty||drafts.size>0||rates.jobs.length>0}/>:
+        sheet==='rates'?<RatePanel rates={rates} close={close}/>:sheet&&(sheet==='appearance'||sheet==='avatar'?<AppearanceDialog avatar={sheet==='avatar'} {...appearance} close={close} message={message}/>:
         <Compose key={sheet} panel={sheet} close={close} settings={{desktop,open,manage,migrate}} session={session}
           refresh={refresh} draft="" edit={()=>{}} notice={notice} message={message}/>)}
       {selection&&<Reader key={selection.id} selection={selection} close={close} drafts={drafts} revision={revision} notice={notice} message={message}/>}

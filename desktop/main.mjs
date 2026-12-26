@@ -1,12 +1,13 @@
-import { app,BrowserWindow,clipboard,ClipboardItem,dialog,ipcMain,Notification,protocol,session } from 'electron'
+import { app,BrowserWindow,clipboard,ClipboardItem,dialog,ipcMain,Notification,protocol,session,shell } from 'electron'
 import { createPanel } from './panel.mjs'
 import { fileURLToPath } from 'node:url'
 import { createWriteStream,existsSync,readFileSync,writeFileSync } from 'node:fs'
 import { unlink,rename } from 'node:fs/promises'
 import { join,basename } from 'node:path'
 import { pipeline } from 'node:stream/promises'
-import { randomUUID } from 'node:crypto'
-import { root,uuid,route,trustSystem,instance,downloadFile } from './transport.mjs'
+import { randomUUID,createHash } from 'node:crypto'
+import { root,uuid,route,trustSystem,instance,downloadFile,deviceId,fetchOwner } from './transport.mjs'
+import { WindowsUpdates,installArchive,switchShortcuts } from './updates.mjs'
 import { meter } from './transfer-stream.mjs'
 import { setupWindow,showManagement } from './management.mjs'
 
@@ -92,6 +93,28 @@ function notify(id) {
   toast.show()
 }
 
+// The updater acts only on the same paired owner, using the current user's versioned install root.
+function setupUpdates(){
+  const base=join(process.env.LOCALAPPDATA,'Programs','LittleCase')
+  const busy=()=>setup?.busy||meter.snapshot().jobs.length>0
+  const updates=new WindowsUpdates({
+    root:join(app.getPath('userData'),'windows-updates'),current:app.getVersion(),request:fetchOwner,busy,
+    identity:()=>instance()&&createHash('sha256').update(JSON.stringify([instance(),deviceId()])).digest('hex'),
+    notify:state=>{if(win&&!win.isDestroyed())win.webContents.send('release-state',state)},
+    async install(file,offer,valid){
+      const exe=await installArchive(file,offer,base)
+      if(!valid())throw new Error()
+      switchShortcuts(app,shell,exe,base)
+      if(busy())throw new Error()
+      updates.discard()
+      app.relaunch({execPath:exe,args:[]})
+      app.quit()
+    }
+  })
+  action('release',op=>updates.command(op))
+  app.on('will-quit',()=>updates.reset())
+}
+
 // Keep system integration local, deny permission escalation and block all remote page loads.
 function createWindow() {
   win=new BrowserWindow({
@@ -143,6 +166,7 @@ else app.whenReady().then(()=>{
   action('management',()=>showManagement())
   action('save',save)
   if(windows){
+    setupUpdates()
     action('rates',()=>meter.snapshot())
     action('panel',name=>{
       const result=panel.command(name)

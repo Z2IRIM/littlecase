@@ -26,7 +26,7 @@ PENDING = BASE/'pending.json'
 DATA = Path('/var/lib/littlecase')
 VAULT = Path('/var/lib/littlecase-admin')
 RUNTIME = BASE/'runtime/node'
-VERSION = '0.7.0'
+VERSION = '0.8.0'
 RELEASE = BASE/'releases'/VERSION
 NODE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 EDGE = 'caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0'
@@ -200,9 +200,9 @@ def healthy(origin,attempts=15):
     return False
 
 
-def carry_updates(current):
-    """Retain only the authenticated channel's current manifest and digest-verified IPA."""
-    source=current/'ios-updates'
+def carry_updates(current, channel, suffix, limit):
+    """Retain only the channel's current manifest and digest-verified archive."""
+    source=current/channel
     if not source.exists() and not source.is_symlink():
         return
     require(source.resolve()==source and source.is_dir() and source.stat().st_uid==0)
@@ -213,18 +213,22 @@ def carry_updates(current):
     raw=manifest.read_bytes()
     meta=json.loads(raw)
     sha=meta['sha256']
-    require(meta.get('bundleID')=='org.littlecase.mobile' and re.fullmatch('[0-9a-f]{64}',sha))
-    ipa=source/(sha+'.ipa')
-    require(ipa.resolve()==ipa and ipa.is_file() and 0<ipa.stat().st_size==meta['bytes']<=268435456)
-    target=RELEASE/'ios-updates'
+    require(re.fullmatch('[0-9a-f]{64}',sha))
+    if suffix=='.ipa':
+        require(meta.get('bundleID')=='org.littlecase.mobile')
+    else:
+        require(meta.get('platform')=='win32-x64' and re.fullmatch('[A-Za-z0-9+/]{512}',meta['signature']))
+    archive=source/(sha+suffix)
+    require(archive.resolve()==archive and archive.is_file() and 0<archive.stat().st_size==meta['bytes']<=limit)
+    target=RELEASE/channel
     target.mkdir(mode=0o750,exist_ok=True)
     require(target.resolve()==target and target.is_dir() and target.stat().st_uid==0)
     os.chown(target,0,source.stat().st_gid)
     target.chmod(0o750)
-    for file in (ipa,manifest):
+    for file in (archive,manifest):
         dest=target/file.name
         require(file.stat().st_uid==0 and dest.resolve()==dest)
-        digest=sha if file==ipa else hashlib.sha256(raw).hexdigest()
+        digest=sha if file==archive else hashlib.sha256(raw).hexdigest()
         if not dest.exists():
             tmp=target/('.next-'+uuid.uuid4().hex)
             try:
@@ -251,7 +255,7 @@ def file_hash(path):
 def upgrade(q, *, configure=None):
     """Apply a trusted local adapter, if supplied, inside the same backup and rollback boundary."""
     current,origin=instance()
-    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0'),'changed')
+    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0'),'changed')
     require(not PENDING.exists() and not CONSOLE.is_symlink() and not COMPOSE.is_symlink())
     original=COMPOSE.read_bytes()
     old=(str(current)+':/app:ro').encode()
@@ -264,7 +268,8 @@ def upgrade(q, *, configure=None):
     require(all(p.stat().st_uid==0 and p.resolve()==p for p in [BASE,BASE/'releases',CONSOLE,COMPOSE]))
     emit(step='release')
     stage(q['files'])
-    carry_updates(current)
+    carry_updates(current,'ios-updates','.ipa',268435456)
+    carry_updates(current,'windows-updates','.zip',536870912)
     for p in (RELEASE/'server').glob('*.mjs'):
         run(RUNTIME,'--check',p)
     sys.path.insert(0,str(RELEASE/'control'))

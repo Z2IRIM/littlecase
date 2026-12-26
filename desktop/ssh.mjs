@@ -44,9 +44,8 @@ export function profiles(){
   return list
 }
 
-// Limit remote execution to the packaged preflight or fixed private management entry.
-export function launch(profile,operation){
-  ensure(Object.hasOwn(commands,operation))
+// Share the pinned OpenSSH transport with the source-only release operator.
+export function sshTarget(profile){
   const args=['-T']
   const env={...process.env}
   delete env.SSH_ASKPASS
@@ -77,10 +76,17 @@ export function launch(profile,operation){
       target='littlecase-vps'
     }else target=profile.id.slice(6)
   }
+  args.push(...options.flatMap(item=>['-o',item]),target)
+  return {exe:join(bin,windows?'ssh.exe':'ssh'),args,options:{env,windowsHide:true,stdio:['pipe','pipe','pipe']}}
+}
+
+// Limit remote execution to the packaged preflight or fixed private management entry.
+export function launch(profile,operation){
+  ensure(Object.hasOwn(commands,operation))
+  const {exe,args,options}=sshTarget(profile)
   const command=commands[operation]
   const remote='if [ "$(id -u)" = 0 ]; then exec '+command+'; else exec sudo -n '+command+'; fi'
-  args.push(...options.flatMap(item=>['-o',item]),target,remote)
-  return spawn(join(bin,windows?'ssh.exe':'ssh'),args,{env,windowsHide:true,stdio:['pipe','pipe','pipe']})
+  return spawn(exe,[...args,remote],options)
 }
 
 // Validate manual destination parameters before they enter an OpenSSH argument list.

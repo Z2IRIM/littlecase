@@ -52,7 +52,8 @@ def bundle(output, mac):
     output.writestr(app+"package.json", json.dumps(manifest, ensure_ascii=False))
     files = ["desktop/main.mjs", "desktop/transport.mjs", "desktop/preload.cjs", "plugin/vault.mjs", "LICENSE"]
     files += ["desktop/"+name+".mjs" for name in ("setup","channel","ssh","management","panel",
-                                                "inbox-cache","transfer-meter","transfer-stream")]
+                                                "inbox-cache","transfer-meter","transfer-stream","updates","update-release")]
+    files.append("desktop/update-key.json")
     if not mac:
         files.append("ios/App/Assets.xcassets/AppIcon.appiconset/LittleCase.png")
     files += ["control/"+name for name in ("preload.cjs","entry.py","host.py","provision.py","worker.mjs","vault.mjs")]
@@ -77,6 +78,11 @@ def bundle(output, mac):
             subprocess.run([compiler, "/nologo", "/target:winexe", "/codepage:65001", "/out:"+str(helper),
                             "/r:System.Drawing.dll","/r:System.Windows.Forms.dll", DESKTOP/"askpass.cs"],check=True)
             output.write(helper,app+"desktop/askpass.exe")
+            installer = Path(tmp)/"install-update.exe"
+            subprocess.run([compiler, "/nologo", "/target:winexe", "/codepage:65001", "/out:"+str(installer),
+                            "/r:System.IO.Compression.dll", "/r:System.Web.Extensions.dll",
+                            DESKTOP/"install-update.cs"], check=True)
+            output.write(installer,app+"desktop/install-update.exe")
         script = (DESKTOP/"Install-LittleCase.ps1").read_text(encoding="utf-8-sig")
         output.writestr("Install-LittleCase.ps1",script.encode("utf-8-sig"))
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"web/dist").rglob("*") if p.is_file()]

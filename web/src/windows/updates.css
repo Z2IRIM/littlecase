@@ -1,0 +1,12 @@
+#root .win-room .lw-upgrade-dot {position:absolute;right:6px;top:6px;background:var(--tint);width:8px;height:8px;border-radius:50%}
+#root .win-room .lw-release {display:grid;gap:14px;line-height:1.55;font-size:var(--lw-size)}
+#root .win-room .lw-release-line {display:flex;gap:10px;align-items:center;justify-content:space-between}
+#root .win-room .lw-release>div,#root .win-room .lw-release>label {padding:14px;border-radius:16px;background:var(--hover)}
+#root .win-room .lw-release .lw-round {background:color-mix(in srgb,var(--tint) 13%,transparent);color:var(--tint);flex:none}
+#root .win-room .lw-release .lw-round:hover {background:color-mix(in srgb,var(--tint) 25%,transparent)}
+#root .win-room .lw-release-offer p {margin:9px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#root .win-room .lw-release-offer span {font-size:14px;color:var(--tint);font-variant-numeric:tabular-nums}
+#root .win-room .lw-release progress {width:100%;height:7px;accent-color:var(--tint)}
+#root .win-room .lw-release input {width:20px;height:20px;accent-color:var(--tint);flex:none}
+#root .win-room .lw-release [role=alert] {color:var(--orange)}
+#root .win-room .lw-release button:disabled {opacity:.48}
