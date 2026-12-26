@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const entry=pathToFileURL(join(import.meta.dirname,'ui/dist/index.html')).href
-const commands=new Set(['status','issue','cancel','revoke','reset','policy','cleanup','backup','verify','delete',
-  'stage','discard','activate','start','restart','check'])
+const commands=new Set(['status','issue','cancel','revoke','reset','policy','cleanup','start','restart','check'])
 let client, pending, window
 let queue=Promise.resolve()
 

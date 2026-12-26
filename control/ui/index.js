@@ -8,7 +8,7 @@ let filterType='',filterResult='',logPage=0,openLog=''
 const now=()=>Date.now()+offset
 const bridge=window.consoleBridge
 if(bridge.integrated)bridge.onUpdate(step=>{
-  const stages={release:'正在核对新版服务端文件…',backup:'正在创建并校验离线备份…',
+  const stages={release:'正在核对新版服务端文件…',
     switch:'正在切换收件箱版本…',check:'正在检查 HTTPS、数据库和设备授权…',rollback:'启动检查未通过，正在恢复原版本…'}
   if(Object.hasOwn(stages,step))notice(stages[step])
 })
@@ -44,7 +44,7 @@ async function refresh(grant){
   offset=state.checked-lastRead
   model=state
   logPage=state.current
-  model.other=Math.max(0,model.capacity-model.free-model.db-sum(model.files)-sum(model.snapshots)-sum(model.extra)-(model.stage?.size||0))
+  model.other=Math.max(0,model.capacity-model.free-model.db-sum(model.files))
   synchronize(model.codes,grant)
   render()
 }
@@ -54,15 +54,11 @@ async function run(op,args,message){
   if(busy||!connected)return
   busy=true
   ui('shell').inert=true
-  notice(op==='upgrade'?'正在备份并更新，收件箱会短暂断开。请保持管理窗口开启。':'正在处理，请稍候…')
+  notice(op==='upgrade'?'正在更新服务端，收件箱会短暂断开。请保持管理窗口开启。':'正在处理，请稍候…')
   try {
     if(reading)await reading
     const result=await bridge.call({op,...args})
     if(!result) return disconnected()
-    if(op==='activate'&&result.ok){
-      resetTab()
-      section='access'
-    }
     await refresh(result.grant)
     notice(result.ok?message:result.error,!result.ok)
   } catch {disconnected()}
@@ -181,15 +177,17 @@ async function run(op,args,message){
      render()
      ui('page').querySelector('[data-log="'+event.id+'"]')?.focus({preventScroll:true})
    })
+   // Historical events can refer to a management section retired in a later release.
+   const category=Object.hasOwn(sections,event.kind)?sections[event.kind]:null
    row.dataset.log=event.id
    row.setAttribute('aria-expanded',String(opened))
-   row.append(el('span','iconbox',icon(sections[event.kind][1])),
+   row.append(el('span','iconbox',icon(category?.[1]??'log')),
      el('span','copy',el('strong','',event.title),el('span','hint',date(event.at,true)+' · '+event.actor)),
      el('span','tag '+(event.result==='失败'?'bad':''),event.result),icon('arrow',15))
    wrap.append(row)
    if(opened){
-     wrap.append(el('div','record-body',facts([['分类',sections[event.kind][0]],['操作来源',event.actor]]),
-       el('p','',event.detail),el('div','actions',button('查看'+sections[event.kind][0],'link',()=>visit(event.kind),'arrow'))))
+     wrap.append(el('div','record-body',facts([['分类',category?.[0]??'历史操作'],['操作来源',event.actor]]),
+       el('p','',event.detail),category?el('div','actions',button('查看'+category[0],'link',()=>visit(event.kind),'arrow')):''))
    }
    return wrap
  }

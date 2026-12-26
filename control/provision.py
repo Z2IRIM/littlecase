@@ -24,15 +24,14 @@ COMPOSE = BASE/'compose.yaml'
 CONSOLE = BASE/'console'
 PENDING = BASE/'pending.json'
 DATA = Path('/var/lib/littlecase')
-VAULT = Path('/var/lib/littlecase-admin')
 RUNTIME = BASE/'runtime/node'
-VERSION = '0.8.0'
+VERSION = '0.9.0'
 RELEASE = BASE/'releases'/VERSION
 NODE = 'node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202'
 EDGE = 'caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0'
 ENV = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LANG='C.UTF-8', DEBIAN_FRONTEND='noninteractive')
 ALLOWED = {'server/'+k+'.mjs' for k in 'admin agents data devices events files http inbox input main maintenance push updates'.split()}
-ALLOWED.update({'control/entry.py','control/host.py','control/worker.mjs','control/vault.mjs','LICENSE'})
+ALLOWED.update({'control/entry.py','control/host.py','control/worker.mjs','control/storage.mjs','LICENSE'})
 
 
 class Problem(Exception):
@@ -122,7 +121,7 @@ def probe(q):
         root,origin=instance()
         return dict(info,exists=True,origin=origin,installed=root.name)
     require(q.get('mode')!='recover','missing')
-    require(not DATA.exists() and not VAULT.exists() and not DATA.is_symlink() and not VAULT.is_symlink())
+    require(not DATA.exists() and not DATA.is_symlink())
     name = domain(q.get('domain'))
     require(info['free']>2_000_000_000,'space')
     local=set(run('hostname','-I').decode().split())
@@ -253,9 +252,9 @@ def file_hash(path):
 
 
 def upgrade(q, *, configure=None):
-    """Apply a trusted local adapter, if supplied, inside the same backup and rollback boundary."""
+    """Apply a trusted local adapter, if supplied, inside the same program rollback boundary."""
     current,origin=instance()
-    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0'),'changed')
+    require(q['origin']==origin and q['before']==current.name and current.name in ('0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0'),'changed')
     require(not PENDING.exists() and not CONSOLE.is_symlink() and not COMPOSE.is_symlink())
     original=COMPOSE.read_bytes()
     old=(str(current)+':/app:ro').encode()
@@ -277,8 +276,6 @@ def upgrade(q, *, configure=None):
     before=host.dispatch(dict(op='status'))
     require(before['ok'] and before['integrity'] and before['https'] and before['running'],'health')
     require(not any(d['kind']=='browser' and not d['state'] for d in before['people']),'browsers')
-    emit(step='backup')
-    require(host.dispatch(dict(op='backup'))['ok'],'backup')
     rollback=BASE/('previous-'+uuid.uuid4().hex)
     rollback.mkdir(mode=0o700)
     atom(rollback/'compose.yaml',original)
@@ -418,11 +415,10 @@ def fresh(q):
         except KeyError:
             run('useradd','--system','--user-group','--no-create-home','--home-dir',DATA,'--shell','/usr/sbin/nologin','littlecase')
             who=pwd.getpwnam('littlecase')
-        for folder in (DATA,VAULT):
-            folder.mkdir(mode=0o700,exist_ok=True)
-            require(folder.resolve()==folder and folder.stat().st_uid in (0,who.pw_uid))
-            os.chown(folder,who.pw_uid,who.pw_gid)
-            folder.chmod(0o700)
+        DATA.mkdir(mode=0o700,exist_ok=True)
+        require(DATA.resolve()==DATA and DATA.stat().st_uid in (0,who.pw_uid))
+        os.chown(DATA,who.pw_uid,who.pw_gid)
+        DATA.chmod(0o700)
         create_stack(plan,who)
         emit(step='database')
         if not (DATA/'data').exists():

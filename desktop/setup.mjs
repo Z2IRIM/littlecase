@@ -22,7 +22,7 @@ const errors={
   space:'可用空间不足，首次部署需要至少 2 GB。',upstream:'本机上游端口 18443 已被占用。请核对已有服务。',
   ports:'80 或 443 端口正被占用，原有网站不会被停止。',busy:'服务正在处理其他操作，请稍后复核。',
   policy:'请使用有效的正整数小时数和单文件 MB 上限。',health:'服务健康检查未通过，请从服务管理查看运行状态。',
-  backup:'升级前的备份没有通过校验，原版本继续保留。',browsers:'存在有效的网页授权，暂不切换到仅 API 模式。',
+  browsers:'存在有效的网页授权，暂不切换到仅 API 模式。',
   'rolled-back':'新版检查失败，已自动切回原程序并通过运行检查。','rollback-failed':'回退后仍未通过检查，请保留现场并检查 VPS。',
   timeout:'等待超时，请重新检查实例状态。不会自动重复提交。',paste:'剪贴板没有完整配对信息。请在发码端选择「复制配对信息」。',
   incomplete:'操作未完成，请重新检查服务器。已创建的数据不会被覆盖。'
@@ -181,7 +181,7 @@ export class Setup {
   // Only a matching, older, managed version can be updated with this shipped bundle.
   async upgrade(progress){
     const before=await this.call({op:'status'})
-    ensure(before.ok&&['0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0'].includes(before.version)&&before.version!==version,'changed')
+    ensure(before.ok&&['0.2.0','0.3.0','0.4.0','0.5.0','0.6.0','0.7.0','0.8.0'].includes(before.version)&&before.version!==version,'changed')
     this.close()
     await provision(this.profile,{op:'upgrade',before:before.version,origin:this.profile.origin},progress)
     this.profile.version=version

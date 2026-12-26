@@ -2,7 +2,8 @@
 
 G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以验证记录为准。G0、G5 为可选的原生会话桥接，未启用。
 
-- [私有服务运行、配对、存储和恢复](../service/operations.md)
+- [服务端 0.9.0 与 Windows 0.7.0 移除数据备份、原件到期清理及兼容边界](../planning/expiry-09.md)
+- [私有服务运行、配对、存储和维护](../service/operations.md)
 - 每次交付 iPhone 或 Windows 稳定版，默认[发布到私有更新源并回读验收](../service/operations.md#发布客户端稳定版)。另见 [Windows 首次安装与更新](../frontend/desktop.md#windows-客户端更新)、[双端发布验证和回退](../planning/client-updates.md)。
 - [iPhone 0.7.0 标题导航与 Windows 0.5.0 传输速率](../frontend/inbox-preview.md#传输速率与本地缓存)、[跨启动缓存及两端验证](../planning/transfer-cache.md)
 - [服务端 0.7.0 可选通知发布](../service/operations.md#外部通知发布)、[接入验证与回退](../planning/pushhub-07.md)
@@ -14,7 +15,7 @@ G1–G4 已有初版实现。各平台验证范围、证据与未完成事项以
 - [Windows 托盘与 room 交互](../frontend/inbox-preview.md#windows-托盘面板)、[窗口行为与复制边界](../frontend/desktop.md#windows-托盘与剪贴板)、[0.4.0 验证及回退](../planning/windows-room-04.md)
 - [Windows 0.3.1 统一入口、服务端 0.4.0 部署与回退验证](../planning/unified-release.md)
 - [服务端 0.3.0 默认关闭 Web 入口、Windows 0.2.1 配对诊断与回滚](../planning/api-desktop-release.md)
-- [VPS 私有管理、设备授权、目录切换与审计](../service/console.md)，含[0.2.0 部署验证和回滚](../planning/console-release.md)
+- [VPS 私有管理、设备授权、存储与审计](../service/console.md)，含[0.2.0 部署验证和回滚](../planning/console-release.md)
 - [MCP、Codex 插件和交互回执](../service/agents.md)
 - [Windows 与 macOS 安装、构建和系统接口](../frontend/desktop.md)
 - [iOS 应用、分享扩展、小组件和推送](../frontend/ios.md)，含[真机 IPA 打包与 SideKite 签名](../frontend/ios.md#用-sidekite-签名真机包)

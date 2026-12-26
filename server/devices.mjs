@@ -120,7 +120,7 @@ export function revoke(db, id, actor='管理页') {
   })
 }
 
-// Once restored, a backup cannot bring old sessions or outstanding invites back to life.
+// Revoke all device credentials, outstanding codes and native push registrations.
 export function clearConnections(db,actor) {
   atomic(db, () => {
     db.exec('DELETE FROM credentials; DELETE FROM invitations; DELETE FROM notifications')

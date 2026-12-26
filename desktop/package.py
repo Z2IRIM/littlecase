@@ -56,7 +56,7 @@ def bundle(output, mac):
     files.append("desktop/update-key.json")
     if not mac:
         files.append("ios/App/Assets.xcassets/AppIcon.appiconset/LittleCase.png")
-    files += ["control/"+name for name in ("preload.cjs","entry.py","host.py","provision.py","worker.mjs","vault.mjs")]
+    files += ["control/"+name for name in ("preload.cjs","entry.py","host.py","provision.py","worker.mjs","storage.mjs")]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"server").glob("*.mjs")]
     files += [p.relative_to(ROOT).as_posix() for p in (ROOT/"control/ui/dist").rglob("*") if p.is_file()]
     if "control/ui/dist/index.html" not in files:

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {ensure,failure,launch,SetupFailure} from './ssh.mjs'
 
 const files=['admin','agents','data','devices','events','files','http','inbox','input','main','maintenance','push','updates']
-  .map(name=>'server/'+name+'.mjs').concat('control/entry.py','control/host.py','control/worker.mjs','control/vault.mjs','LICENSE')
+  .map(name=>'server/'+name+'.mjs').concat('control/entry.py','control/host.py','control/worker.mjs','control/storage.mjs','LICENSE')
 const read=path=>readFileSync(new URL('../'+path,import.meta.url))
 const manifest=JSON.parse(read('package.json'))
 export const version=manifest.serviceVersion||manifest.version
@@ -91,7 +91,7 @@ export class ConsoleChannel {
     const line=JSON.stringify(request)
     ensure(Buffer.byteLength(line)<8191)
     return new Promise((resolve,reject)=>{
-      const timeout=setTimeout(()=>this.close(),['backup','stage','activate','verify'].includes(request.op)?1800000:120000)
+      const timeout=setTimeout(()=>this.close(),120000)
       this.#pending={resolve:r=>{clearTimeout(timeout);resolve(r)},reject:e=>{clearTimeout(timeout);reject(e)}}
       this.#child.stdin.write(line+'\n')
     })

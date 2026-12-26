@@ -20,7 +20,6 @@
   drive:'M3 14l3-10h12l3 10v6H3zM3 14h18m-14 3h.1m3 0h.1',
   storage:'M4 6a8 3 0 0 0 16 0 8 3 0 0 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
   rules:'M3 7h6m5 0h7M3 17h11m5 0h2M13 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
-  backup:'M3 11a9 9 0 1 1 2.5 7.3M3 5v6h6m3-4v6l3 2',
   box:'M3 4h18v5H3ZM5 9v11h14V9m-10 4h6',
   log:'M5 3h14v18H5zM9 8h6M9 12h6m-6 4h4',
   refresh:'M3 10a9 9 0 0 1 15-5l3 3m0-5v5h-5m5 6a9 9 0 0 1-15 5l-3-3m0 5v-5h5',
@@ -30,7 +29,7 @@
   clean:'m14 4 6 6-9 10H7L2 15zM10 8l6 6M10 20h11',
   stop:'M12 2v9M6 5a9 9 0 1 0 12 0'
  }
- const sections={overview:['服务状态','pulse'],access:['设备授权','devices'],disk:['存储管理','drive'],rules:['文件保留规则','rules'],backups:['备份与恢复','backup'],history:['操作记录','log']}
+ const sections={overview:['服务状态','pulse'],access:['设备授权','devices'],disk:['存储管理','drive'],rules:['文件保留规则','rules'],history:['操作记录','log']}
  const minute=60000,unitHour=60*minute
  const timeOf=t=>date(t,true).slice(-5)
  const sum=(items,field='size')=>items.reduce((s,e)=>s+e[field],0)
@@ -86,7 +85,7 @@
  function subheading(label,...tools){
    return el('div','spread section-title',el('h3','',label),...tools)
  }
- // 将快照和记录元数据整理成只读字段。
+ // 将记录元数据整理成只读字段。
  function facts(rows){
    const list=el('dl','detail-list')
    rows.forEach(([label,value])=>list.append(el('div','spread',el('dt','',label),el('dd','',value))))

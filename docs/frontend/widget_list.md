@@ -18,6 +18,6 @@ Windows [关于 LittleCase](../../web/src/windows/UpdatePanel.tsx)复用 RoomDia
 
 Windows [托盘收件箱](../../web/src/windows/WindowsRoom.tsx)仅在 Windows 桥接可用且完成配对时挂载。[room 与历史](../../web/src/windows/Feed.tsx)复用 [Timeline](../../web/src/Timeline.tsx) 的查询与分页，[输入栏](../../web/src/windows/Composer.tsx)复用 [Transfers](../../web/src/Transfers.tsx) 的上传队列。[文件和文本详情](../../web/src/windows/Reader.tsx)、[图片阅读器](../../web/src/windows/Picture.tsx)共用[面板操作](../../web/src/windows/RoomActions.tsx)，Agent 继续使用 [Detail](../../web/src/Detail.tsx) 的图表、附件和表单。[本机偏好](../../web/src/windows/Preferences.tsx)复用 iPhone 的六个头像资源。
 
-收件箱与[私有管理页](../service/console.md)沿用已确认的交互预览。[收件箱入口](../../web/src/main.tsx)及[收件箱样式](../../web/src/inbox.css)与独立的[管理入口](../../control/ui/index.js)和[管理样式](../../control/ui/console.css)分开。二者共享[配对二维码绘制逻辑](../../web/src/pairingQR.ts)，仅用于展示当前窗口签发的一次性码。设备授权、备份确认、扫码视图均为业务专用，未引入通用组件。
+收件箱与[私有管理页](../service/console.md)沿用已确认的交互预览。[收件箱入口](../../web/src/main.tsx)及[收件箱样式](../../web/src/inbox.css)与独立的[管理入口](../../control/ui/index.js)和[管理样式](../../control/ui/console.css)分开。二者共享[配对二维码绘制逻辑](../../web/src/pairingQR.ts)，仅用于展示当前窗口签发的一次性码。设备授权、文件规则确认、扫码视图均为业务专用，未引入通用组件。
 
 [桌面应用](./desktop.md)复用 Web 业务视图，使用本地桥接提供保存、复制和通知。[iPhone 应用](./ios.md)使用 SwiftUI 系统控件，列表、详情与扩展均为业务视图。施工前查阅[前端设计与交互规范](./inbox-preview.md)和[产品规则](../product/LittleCase-需求与交互方案.md#3-已确认的界面与交互)。新增通用组件需先确认，再登记用途、源码入口和使用约束。

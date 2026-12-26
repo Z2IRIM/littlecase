@@ -4,13 +4,11 @@ import { updatePolicy } from '../server/inbox.mjs'
 import { cleanup } from '../server/files.mjs'
 import { exclusive } from '../server/maintenance.mjs'
 import { Fault, key, requireThat } from '../server/input.mjs'
-import { create, initialize, remove, storage, verify } from './vault.mjs'
+import { storage } from './storage.mjs'
 
 const actions={
   issue:['access','生成配对码'],cancel:['access','作废配对码'],revoke:['access','撤销设备授权'],reset:['access','撤销全部授权'],
-  policy:['rules','保存文件规则'],cleanup:['disk','复核并清理'],backup:['backups','创建并校验备份'],
-  verify:['backups','校验备份'],delete:['backups','删除备份'],stage:['backups','恢复到新目录'],
-  discard:['backups','放弃恢复副本'],activate:['backups','切换恢复副本'],
+  policy:['rules','保存文件规则'],cleanup:['disk','复核并清理'],
   start:['overview','启动服务'],restart:['overview','重启服务'],check:['overview','检查服务'],
   upgrade:['overview','更新服务端']
 }
@@ -35,7 +33,7 @@ function authorizations(db,now) {
 function status(store,query) {
   const db=store.db, checked=Date.now()
   const {filter='',result='',page=0}=query
-  requireThat(['','access','rules','disk','backups','overview'].includes(filter)
+  requireThat(['','access','rules','disk','overview'].includes(filter)
     && ['','成功','失败'].includes(result) && Number.isSafeInteger(page) && page>=0 && page<1e9)
   db.exec('BEGIN')
   try {
@@ -73,7 +71,7 @@ function sweep(store) {
   } finally { lock.close() }
 }
 
-// Accept only known operations. Lifecycle commands and final restore logging are orchestrated by the host.
+// Accept only known operations. Lifecycle commands are orchestrated by the host.
 function processRequest(store,request) {
   const {op,id,phase}=request
   const db=store.db
@@ -95,20 +93,6 @@ function processRequest(store,request) {
       updatePolicy(db,{hours:request.hours,mb:request.mb},'管理页',request.version)
       return {}
     case 'cleanup': detail=sweep(store); break
-    case 'backup': {
-      const created=create()
-      audit(db,kind,title,'已生成独立副本，未保留设备凭据、待用配对码或推送令牌。')
-      return {created}
-    }
-    case 'verify': verify(id); detail='数据库完整性、原件清单、长度及内容校验通过。'; break
-    case 'delete': remove(id); detail='指定备份已删除，当前数据保持不变。'; break
-    case 'stage': create(key(id)); detail='副本已复核。当前实例仍在使用。'; break
-    case 'discard': remove(id,true); detail='已放弃待切换副本。'; break
-    case 'activate':
-      if(phase==='preflight') { verify(id,true); return {} }
-      requireThat(phase==='completed')
-      detail='已切换到恢复副本，原实例已保留。需要重新配对设备。'
-      break
     case 'upgrade':
       requireThat(phase==='completed')
       detail='版本切换成功，已复核 HTTPS、数据及设备授权。'
@@ -124,7 +108,6 @@ function processRequest(store,request) {
 
 // One bounded request per unprivileged process. Never expose OS or SQLite errors to the renderer.
 function execute(input) {
-  initialize()
   const store=openStore(process.env.LC_DATA)
   try {
     return processRequest(store,input)
@@ -143,5 +126,5 @@ try {
   const request=JSON.parse(Buffer.concat(bytes).toString('utf8'))
   process.stdout.write(JSON.stringify({ok:true,...execute(request)}))
 } catch(error) {
-  process.stdout.write(JSON.stringify({ok:false,error:error instanceof Fault?error.message:'未完成操作，请核对服务、存储空间和副本完整性。'}))
+  process.stdout.write(JSON.stringify({ok:false,error:error instanceof Fault?error.message:'未完成操作，请核对服务、存储空间和数据完整性。'}))
 }

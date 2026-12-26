@@ -50,8 +50,6 @@ def provision():
             raise RuntimeError()
     finally:
         command('/usr/bin/docker','rm',instance)
-    if not host.VAULT.exists():
-        owned(host.VAULT)
     print('runtime ready',flush=True)
 
 
@@ -78,9 +76,8 @@ def rehearsal():
         test.chmod(0o711)
         state = test/'state'
         host.DATA = state/'data'
-        host.VAULT = test/'vault'
-        host.ENV.update(LC_DATA=str(host.DATA),LC_VAULT=str(host.VAULT))
-        for path in (state,host.VAULT,test/'fixture'):
+        host.ENV.update(LC_DATA=str(host.DATA))
+        for path in (state,test/'fixture'):
             owned(path)
         fixture = test/'fixture'
         command('/usr/bin/openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
@@ -108,35 +105,15 @@ def rehearsal():
                 return result
             call('restart')
             call('issue')
-            backup = call('backup')['created']
-            call('verify',id=backup)
             call('policy',version=1,hours=12,mb=50)
-            call('stage',id=backup)
-            stage = call('status')['stage']['id']
-            answers = iter([False,True])
-            host.healthy = lambda: next(answers)
-            try:
-                call('activate',id=stage)
-            except RuntimeError:
-                pass
-            else:
-                raise RuntimeError('rollback')
-            host.healthy = app_check
             if call('status')['policy']['hours'] != 12 or not app_check():
-                raise RuntimeError('rollback state')
-            # A failed startup can change the staged WAL, so prepare a fresh recovery copy.
-            call('discard',id=stage)
-            call('stage',id=backup)
-            call('activate',id=call('status')['stage']['id'])
-            after = call('status')
-            if after['codes'] or after['policy']['hours'] != 24 or len(after['extra']) != 1:
-                raise RuntimeError('swap')
+                raise RuntimeError('policy')
             host.docker('stop')
             call('cleanup')
             if call('status')['running']:
                 raise RuntimeError('offline state')
             call('start')
-            print('PASS private rehearsal TLS restart backup verify rollback exchange reset offline cleanup start',flush=True)
+            print('PASS private rehearsal TLS restart policy offline cleanup start',flush=True)
         finally:
             subprocess.run(['/usr/bin/docker','rm','-f',host.SERVICE],env=host.ENV,capture_output=True,check=False)
 
@@ -162,7 +139,7 @@ def switch(compose):
 
 
 def upgrade():
-    """Keep a root-only rollback copy before switching release mounts. Never overwrite live data."""
+    """Retain only the previous Compose configuration when switching program mounts."""
     original = COMPOSE.read_bytes()
     old = b'/opt/littlecase/releases/0.1.0:/app:ro'
     if (hashlib.sha256(original).hexdigest() != sys.argv[2] or original.count(old)!=1
@@ -175,9 +152,6 @@ def upgrade():
     try:
         host.docker('stop')
         counts = integrity(host.DATA)
-        shutil.copytree(host.DATA,rollback/'data',symlinks=True)
-        if integrity(rollback/'data') != counts:
-            raise RuntimeError('snapshot')
         switch(new)
         status = host.dispatch(dict(op='status'))
         if not status['ok'] or not status['integrity'] or not status['https']:

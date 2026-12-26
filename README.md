@@ -2,13 +2,13 @@
 
 LittleCase 是一个自托管的私人收件箱。你可以在电脑上放入文件，关机后用手机取走，也可以从手机发回一段文字，在电脑上一键复制。
 
-**iPhone 和服务端 0.6.0 开发版。** 在 room 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对、外观与 [iPhone 更新](./docs/frontend/ios.md#检查更新)。配对设备可下载管理员发布的待签 IPA。详见[发布与验证记录](./docs/planning/ios-update-06.md)。
+**服务端 0.9.0，Windows 和 iPhone 0.7.0。** 在 room 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对、外观与 [iPhone 更新](./docs/frontend/ios.md#检查更新)。配对设备可下载管理员发布的待签 IPA。详见[客户端更新](./docs/planning/client-updates.md)和[原件到期与维护](./docs/planning/expiry-09.md)。
 
-在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。Windows 0.3.1 发行包内置服务端 0.4.0，可连接 0.6.0。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[桌面验证与回退](./docs/planning/unified-release.md)。
+在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。Windows 0.7.0 发行包内置服务端 0.9.0。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[桌面验证与回退](./docs/planning/unified-release.md)。
 
 ## 使用方式
 
-- 在管理电脑打开「设置 → [服务管理](./docs/service/console.md)」查看授权、更新服务、调整文件规则和管理备份。管理页与已连接设备都能生成五分钟一次性码及二维码。[iPhone 应用](./docs/frontend/ios.md)可扫码添加。
+- 在管理电脑打开「设置 → [服务管理](./docs/service/console.md)」查看授权、更新服务、查看存储和调整文件规则。管理页与已连接设备都能生成五分钟一次性码及二维码。[iPhone 应用](./docs/frontend/ios.md)可扫码添加。
 
 - 在 Windows、macOS 和 iOS 上访问同一个收件箱，预览、下载文件，到期自动清理。
 - 手动发送文字，在另一台设备上按需复制，保留本机剪贴板内容。

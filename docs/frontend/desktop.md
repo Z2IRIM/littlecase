@@ -1,6 +1,6 @@
 # 桌面应用
 
-Windows 0.6.0 包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
+Windows 0.7.0 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
 
 ## 安装与使用
 

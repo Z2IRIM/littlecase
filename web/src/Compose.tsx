@@ -27,7 +27,7 @@ function Settings({session,options,close}:{session:Session;options:SettingsProps
     {entry('devices','设备管理',session.devices.length+' 台已连接',()=>open('devices'))}
     {entry('settings','文件设置',session.policy.hours+' 小时 · '+session.policy.mb+' MB',()=>open('rules'))}
     {entry('bell','新内容提醒',remind?'本机已开启':'本机已关闭',toggle)}
-    {desktop?.admin&&entry('server','服务管理','通过 SSH 管理服务、授权和备份',()=>{close();manage()})}
+    {desktop?.admin&&entry('server','服务管理','通过 SSH 管理服务、设备授权和存储',()=>{close();manage()})}
     {desktop?.legacy&&entry('server','导入服务管理','验证本机已有的管理连接',()=>{close();migrate()})}
     {error&&<div role="alert">{error}</div>}
   </div>

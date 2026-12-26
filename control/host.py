@@ -1,5 +1,4 @@
 """Root-owned SSH command. No HTTP listener, login credentials, shell execution or caller-defined paths."""
-import ctypes
 import datetime
 import fcntl
 import json
@@ -17,13 +16,11 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
 DATA = Path('/var/lib/littlecase/data')
-VAULT = Path('/var/lib/littlecase-admin')
 NODE = '/opt/littlecase/runtime/node'
 SERVICE = 'littlecase'
 USER = pwd.getpwnam(SERVICE)
-ENV = dict(PATH='/usr/bin:/bin', LC_DATA=str(DATA), LC_VAULT=str(VAULT), LANG='C.UTF-8')
-COMMANDS = {'status','issue','cancel','revoke','reset','policy','cleanup','backup','verify','delete',
-            'stage','discard','activate','start','restart','check'}
+ENV = dict(PATH='/usr/bin:/bin', LC_DATA=str(DATA), LANG='C.UTF-8')
+COMMANDS = {'status','issue','cancel','revoke','reset','policy','cleanup','start','restart','check'}
 
 
 def docker(*args):
@@ -73,66 +70,12 @@ def healthy():
     return False
 
 
-def exchange(identifier,rollback=False):
-    """Atomically swap same-filesystem directories. The original stays outside the public volume."""
-    if not re.fullmatch('[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}',identifier):
-        raise ValueError()
-    stage = VAULT/'stage'/identifier
-    previous = VAULT/'previous'/identifier
-    pid = os.fork()
-    if pid == 0:
-        try:
-            os.setgroups([])
-            os.setgid(USER.pw_gid)
-            os.setuid(USER.pw_uid)
-            if not rollback:
-                if previous.exists():
-                    raise ValueError()
-                stage.rename(previous)
-            other = previous/'data'
-            if any(p.resolve(strict=True) != p or not p.is_dir() for p in (DATA,other)):
-                raise ValueError()
-            # RENAME_EXCHANGE avoids a missing data directory even if power is interrupted.
-            if ctypes.CDLL(None).renameat2(-100,os.fsencode(DATA),-100,os.fsencode(other),2):
-                if not rollback:
-                    previous.rename(stage)
-                raise OSError()
-            if rollback:
-                previous.rename(stage)
-            os._exit(0)
-        except BaseException:
-            os._exit(1)
-    if os.waitpid(pid,0)[1]:
-        raise RuntimeError()
-
-
 def offline(request,running):
-    """Stop only when needed, always restore the prior running state, roll back failed switches."""
-    switched = False
+    """Release the writer lock for a manual expiry sweep, then resume the service."""
     try:
         if running:
             docker('stop')
-        if request['op'] != 'activate':
-            return worker(request)
-        verified = worker(dict(request,phase='preflight'))
-        if not verified['ok']:
-            return verified
-        exchange(request['id'])
-        switched = True
-        if running:
-            docker('start')
-            if not healthy():
-                raise RuntimeError()
-        result = worker(dict(request,phase='completed'))
-        if not result['ok']:
-            raise RuntimeError()
-        return result
-    except Exception:
-        if switched:
-            if running:
-                docker('stop')
-            exchange(request['id'],True)
-        raise
+        return worker(request)
     finally:
         if running:
             docker('start')
@@ -149,7 +92,7 @@ def dispatch(request):
     try:
         if op == 'status':
             return {**worker(request),**before}
-        if op in ('backup','cleanup','activate'):
+        if op == 'cleanup':
             return offline(request,before['running'])
         if op in ('start','restart','check'):
             if op == 'restart':

@@ -1,19 +1,14 @@
 import { openStore } from './data.mjs'
 import { invite,clearConnections } from './devices.mjs'
-import { exclusive,snapshot } from './maintenance.mjs'
+import { exclusive } from './maintenance.mjs'
 import { limits } from './input.mjs'
 import { cleanup } from './files.mjs'
 
-// Provision, inspect or recover an instance locally. Never print codes to redirected output.
+// Provision, inspect or maintain an instance locally. Never print codes to redirected output.
 function run() {
   const [command,a,b] = process.argv.slice(2)
   const path = process.env.LC_DATA
-  if (command==='backup' || command==='restore') {
-    if (command==='backup') snapshot(path,a)
-    else snapshot(a,path)
-    console.log('已创建独立副本。使用副本时需重新配对设备。')
-    return
-  }
+  if (!['init','pair','reset-connections','cleanup'].includes(command)) throw new Error('不支持此管理命令')
   const initial = command==='init' ? limits({hours:Number(a),mb:Number(b)}) : undefined
   const store = openStore(path,initial)
   const db = store.db
@@ -30,7 +25,7 @@ function run() {
       lock = exclusive(store.root)
       cleanup(store,true)
       console.table(db.prepare('SELECT state,count(*) AS total FROM objects GROUP BY state').all())
-    } else throw new Error('支持 init、pair、backup、restore、cleanup、reset-connections --revoke-all')
+    } else throw new Error('支持 init、pair、cleanup、reset-connections --revoke-all')
   } finally { lock?.close(); db.close() }
 }
 

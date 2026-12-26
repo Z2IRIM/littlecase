@@ -2,8 +2,7 @@ import {WebContentsView,ipcMain,clipboard} from 'electron'
 import {fileURLToPath} from 'node:url'
 import {Setup,safeError} from './setup.mjs'
 
-const commands=new Set(['status','issue','cancel','revoke','reset','policy','cleanup','backup','verify','delete',
-  'stage','discard','activate','start','restart','check'])
+const commands=new Set(['status','issue','cancel','revoke','reset','policy','cleanup','start','restart','check'])
 const entry=new URL('../control/ui/dist/index.html',import.meta.url)
 let session,view,changing=false
 
