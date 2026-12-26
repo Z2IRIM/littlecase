@@ -9,6 +9,7 @@ type WindowCommand='room'|'setup'|'pin'|'hide'|'minimize'|'maximize'|'close'|'pi
 interface Window {
   littlecase?: {
     rates?():Promise<import('./windows/RateMeter').Rates>
+    onRatesChanged?(callback:()=>void):()=>void
     release?(op:string):Promise<import('./windows/UpdatePanel').Release>
     onRelease?(callback:(state:import('./windows/UpdatePanel').Release)=>void):()=>void
     panel?(name:WindowCommand):Promise<boolean|undefined>

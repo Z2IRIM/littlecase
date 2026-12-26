@@ -100,7 +100,7 @@ internal sealed partial class Shell : Form
     {
         if(stopping)return;
         if(topic=="upgrade-progress")console?.Dispatch(topic,value);
-        else if(topic is "setup-progress" or "release-state")app?.Dispatch(topic,value);
+        else if(topic is "setup-progress" or "release-state" or "rates-changed")app?.Dispatch(topic,value);
         else if(topic=="restart"&&restart!=null){
             shutdownForUpdate=quit=true;
             BeginInvoke(Close);

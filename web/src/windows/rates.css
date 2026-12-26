@@ -5,10 +5,9 @@
 #root .win-room .lw-wheel+.lw-i {rotate:180deg}
 #root .win-room .lw-head .lw-status {margin:0}
 #root .win-room .lw-head .lw-dot {position:absolute;right:3px;top:3px;box-shadow:0 0 0 2px var(--bg);pointer-events:none;z-index:1}
-#root .win-room .lw-head .lw-meter {height:44px;min-width:40px;margin-left:auto;flex-direction:column;gap:0;color:var(--cap);border-radius:11px;font-variant-numeric:tabular-nums}
+#root .win-room .lw-head .lw-meter {height:44px;min-width:40px;margin-left:auto;padding-inline:6px;gap:0;color:var(--cap);border-radius:11px;font-variant-numeric:tabular-nums}
 #root .win-room .lw-meter:hover {background:var(--hover)}
-#root .win-room .lw-head:has(.lw-status) .lw-meter {position:relative;padding-inline:4px 12px}
-#root .win-room .lw-head:has(.lw-status) .lw-meter::after {content:"";height:22px;width:1px;position:absolute;right:0;background:var(--hair)}
+#root .win-room .lw-head .lw-status::before {content:"";height:22px;width:1px;position:absolute;left:-5px;pointer-events:none;background:var(--hair)}
 #root .win-room .lw-meter .lw-reading ~ .lw-i {display:none}
 #root .win-room [data-speed=up] {color:var(--blue)}
 #root .win-room [data-speed=down] {color:var(--pine)}
@@ -18,7 +17,8 @@
 #root .win-room .lw-reading .lw-i,#root .win-room .lw-speed-job .lw-i {width:16px;height:16px}
 #root .win-room .lw-reading b {color:var(--ink);font-weight:600}
 #root .win-room .lw-reading small {color:var(--cap);font-size:11px}
-#root .win-room .lw-meter .lw-reading {display:grid;grid-template-columns:15px 4.5ch 29px;gap:3px;text-align:right;font-size:11.5px}
+#root .win-room .lw-head .lw-meter:has(.lw-reading) {display:grid;min-width:88px;grid-template-columns:14px max-content max-content;column-gap:4px;align-content:center}
+#root .win-room .lw-meter .lw-reading {display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:inherit;white-space:nowrap;font-size:11.5px}
 #root .win-room .lw-meter .lw-reading b {text-align:right}
 #root .win-room .lw-meter .lw-reading small {text-align:left}
 #root .win-room .lw-meter .lw-reading .lw-i {width:14px;height:14px}
@@ -40,10 +40,14 @@
 #root .win-room .lw-speed-job progress {appearance:none;display:block;width:100%;height:5px;margin:8px 0;border:0;border-radius:10px;overflow:hidden}
 #root .win-room .lw-speed-job progress::-webkit-progress-bar {background:var(--hair)}
 #root .win-room .lw-speed-job progress::-webkit-progress-value {background:currentColor;border-radius:10px;transition:width .4s}
+@container lw (max-width:412px) {
+  #root .win-room .lw-head .lw-status::before {left:-2px}
+}
 @container lw (max-width:370px) {
-  #root .win-room .lw-head:has(.lw-status) .lw-meter {padding-inline:0}
-  #root .win-room .lw-head:has(.lw-status) .lw-meter::after {display:none}
-  #root .win-room .lw-head .lw-meter .lw-reading {grid-template-columns:12px 4.3ch 25px;font-size:11px;gap:2px}
+  #root .win-room .lw-head .lw-meter {padding-inline:0}
+  #root .win-room .lw-head .lw-status::before {display:none}
+  #root .win-room .lw-head .lw-meter:has(.lw-reading) {min-width:69px;column-gap:2px}
+  #root .win-room .lw-head .lw-meter .lw-reading {font-size:11px}
   #root .win-room [data-pane=room] .lw-head h1 {font-size:23px}
 }
 @media (pointer:coarse) {

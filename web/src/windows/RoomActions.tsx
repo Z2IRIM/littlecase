@@ -105,7 +105,7 @@ export function Actions({item,notice,round=false}:{item:Item;notice:Notice;round
   if(file?.state==='ready')return <>
     {file.mime.startsWith('image/')&&button}
     <button className={round?'lw-round':'lw-mini'} {...label('下载原件')} onClick={()=>save(file,notice)}>
-      {transfer&&<svg className="lw-wheel" viewBox="0 0 36 36" aria-hidden="true">
+      {transfer&&<svg className="lw-wheel lc-art" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="16" pathLength="1" strokeDasharray={fraction+' 1'}/>
       </svg>}
       <Icon name={transfer?'arrow':'down'}/>

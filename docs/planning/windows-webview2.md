@@ -2,6 +2,14 @@
 
 Windows 客户端改用系统 WebView2，沿用 0.7.0 的 React 收件箱和服务管理页面。宿主及安装运行环境发生变化，按正式版前的功能增强升至 0.8.0。服务端保留 0.9.0，iPhone 和 macOS 本次未发布。安装和构建见[桌面应用](../frontend/desktop.md)。
 
+## 0.8.2 传输显示与缓存
+
+[补丁说明](../releases/windows-0.8.2.txt)。保持[空闲波形和活动方向读数](../frontend/inbox-preview.md#传输速率与本地缓存)。分隔线原本占用了按钮内的非对称留白，独立的进度环又受普通图标尺寸影响。分隔线现位于相邻按钮之间，进度环按按钮边界缩放。宿主合并传输状态通知，前台按需读快照，减少短传输的显示延迟。
+
+- 使用隔离的 WebView2 测试实例、本地样图和模拟上游。471 像素宽的 room 波形由偏左 4 个逻辑像素修正到居中。核对[悬停](../frontend/reference/windows-webview2/rate-idle.png)、[双向读数和下载进度环](../frontend/reference/windows-webview2/rate-both.png)、单向收发、短上传、切换三页、320 像素窄窗及曲线。
+- 同一张 106,903 字节图片在缩略图未完成时再次打开，原先下载两份，现只完整下载一份。后续打开大图、另存、重启复用时各自核验 1 字节。核对另存内容、410 失效、取消与损坏处理。沿用[缓存限制和隔离规则](./transfer-cache.md#边界)。
+- 安装包为 84,243,939 字节，SHA-256 为 `692ad7ccada80a8e668a470fae5fff6466c50b1311c065a0f462ab5392075bb2`。0.8.1 更新器首次隔离安装报错，未确定原因。其后连续三次验签、下载、复核和安装通过，均逐个对照 51 个文件。本机两个快捷方式指向 0.8.2，保留原版目录。回退时退出托盘并恢复 0.8.1 入口即可，无数据迁移。
+
 ## 0.8.1 外窗圆角
 
 0.8.0 只比对了 WebView2 内的页面，遗漏了最外层窗口。无边框 WinForms 窗口在本机没有自动圆角。0.8.1 在[窗口句柄创建时](../../desktop/webview/Panel.cs)请求 Windows 11 的 [DWM 系统圆角](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners)。切换托盘和普通窗口会改变 ShowInTaskbar，必须对重建的句柄重新设置。最大化和贴靠仍由系统控制。旧系统保留原窗口行为。

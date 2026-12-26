@@ -1,8 +1,10 @@
 import { TransferMeter } from './transfer-meter.mjs'
+import { finished } from 'node:stream/promises'
 
 export const meter=new TransferMeter()
 const reserve=40*1024**2
 let retained=0
+const filling=new WeakMap()
 
 // Keep stream backpressure and cancellation intact. Never retain an incomplete cache entry.
 function measured(body,job,capacity=0,store){
@@ -56,12 +58,32 @@ export async function sendFile(request,send){
   finally{job.finish()}
 }
 
-// Preview and explicit save may reuse the same bytes, but never the other's response headers.
+// Coordinate only full reads of the same authenticated descriptor. Each caller still
+// authorizes its own preview/save request, including after a cancellation or failed fill.
 export async function receiveFile(cache,id,options,send){
   const file=cache?.file(id)
   const headers=new Headers(options.headers)
+  if(headers.has('range')||!cache?.eligible(file))return requestFile(cache,id,file,options,headers,send)
+  const bytes=await cache.original(file)
+  if(bytes)return requestFile(cache,id,file,options,headers,send,bytes)
+  const pending=filling.get(file)
+  if(pending){
+    await pending
+    options.signal?.throwIfAborted()
+    return receiveFile(cache,id,options,send)
+  }
+  const response=requestFile(cache,id,file,options,headers,send)
+  // The stream closes only after the atomic cache write. Never share a response body.
+  const settled=response.then(result=>{
+    if(result.status===200&&result.body)return finished(result.body,{cleanup:true})
+  }).catch(()=>{}).finally(()=>filling.delete(file))
+  filling.set(file,settled)
+  return response
+}
+
+// Preview and explicit save may reuse the same bytes, but never the other's response headers.
+async function requestFile(cache,id,file,options,headers,send,bytes){
   const partial=headers.has('range')
-  const bytes=!partial&&await cache?.original(file)
   if(bytes)headers.set('range','bytes=0-0')
   const response=await send({...options,headers})
   if([404,410].includes(response.status))cache?.forget(id)

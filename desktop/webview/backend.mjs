@@ -29,6 +29,16 @@ function native(task,value){
 }
 
 trustSystem(join(profile,'inbox-cache-v1'))
+// Collapse simultaneous stream changes into a single wake-up. Only the visible inbox
+// requests a snapshot, and no file information travels in the notification.
+let rateNotice
+meter.onChange=()=>{
+  if(rateNotice)return
+  rateNotice=setTimeout(()=>{
+    rateNotice=undefined
+    event('rates-changed',true)
+  },60)
+}
 const setup=new Setup({
   userData:profile,progress:step=>event('setup-progress',step),
   chooseKey:()=>native('choose-key'),readText:()=>native('read-invite')

@@ -7,6 +7,7 @@ export class TransferMeter {
   #delta={up:0,down:0}
   #then=performance.now()
   #timer
+  onChange
 
   // Start the clock on demand. Keep the trailing thirty seconds after the last transfer.
   start(direction,name,total,fileId,operation) {
@@ -18,13 +19,16 @@ export class TransferMeter {
       this.#timer=setInterval(()=>this.#tick(),1000)
       this.#timer.unref()
     }
+    this.onChange?.()
     return {
       add:count=>{
         if(!this.#active.has(id))return
+        const first=transfer.bytes===0
         transfer.bytes+=count
         this.#delta[direction]+=count
+        if(first)this.onChange?.()
       },
-      finish:()=>this.#active.delete(id)
+      finish:()=>{if(this.#active.delete(id))this.onChange?.()}
     }
   }
 
@@ -41,12 +45,19 @@ export class TransferMeter {
       job.last=job.bytes
     }
     if(!this.#active.size&&!this.#history.some(point=>point.up||point.down))this.clear()
+    else this.onChange?.()
   }
 
-  // Send only public transfer information across the isolated bridge.
+  // Include the first partial second for short jobs without extrapolating a burst or
+  // counting it a second time in the graph. Prefer a full interval when available.
   snapshot(){
     const now=performance.now()
-    return {history:this.#history.map(({up,down,time})=>({up,down,age:(now-time)/1000})),
+    const last=this.#history.at(-1)
+    const seconds=Math.max(1,(now-this.#then)/1000)
+    const recent=last&&now-last.time<2000?last:undefined
+    const live={up:recent?.up||this.#delta.up/seconds,down:recent?.down||this.#delta.down/seconds}
+    return {live,
+      history:this.#history.map(({up,down,time})=>({up,down,age:(now-time)/1000})),
       jobs:Array.from(this.#active.values(),({last,...job})=>job)}
   }
 
@@ -57,5 +68,6 @@ export class TransferMeter {
     this.#active.clear()
     this.#history=[]
     this.#delta={up:0,down:0}
+    this.onChange?.()
   }
 }

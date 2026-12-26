@@ -61,6 +61,7 @@
     instance:()=>invoke('instance'),setup:request=>invoke('setup',request),management:()=>invoke('management'),
     save:(id,name)=>invoke('save',id,name),copy:text=>invoke('copy',text),copyImage,
     reminders:value=>invoke('reminders',value),notify:id=>invoke('notify',id),
+    onRatesChanged:fn=>listen('rates-changed',fn),
     onRelease:fn=>listen('release-state',fn),onPanelShow:fn=>listen('panel-show',fn),
     onPanelEdge:fn=>listen('panel-edge',fn),onConsole:fn=>listen('panel-management',fn),
     onManagementClose:fn=>listen('management-closed',fn),onOpen:fn=>listen('open-item',fn),

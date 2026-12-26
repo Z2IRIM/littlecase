@@ -5,28 +5,44 @@ import './rates.css'
 
 type Direction='up'|'down'
 type Job={direction:Direction;id:string;name:string;fileId?:string;operation?:string;total:number;bytes:number;speed:number}
-export type Rates={history:Array<Record<Direction|'age',number>>;jobs:Job[]}
+export type Rates={live?:Record<Direction,number>;history:Array<Record<Direction|'age',number>>;jobs:Job[]}
 const directions:Direction[]=['up','down']
 const names={up:'上传',down:'下载'}
 
-// Poll the local main process only while visible. Sampling continues independently in the tray.
+// Refresh on stream changes or when reopening the tray. Older hosts only support polling.
 export function useRates(){
   const [rates,show]=useState<Rates>({history:[],jobs:[]})
   useEffect(()=>{
-    let closed=false,busy=false
+    const host=window.littlecase
+    if(!host?.rates)return
+    let closed=false,busy=false,queued=false
+    // Keep a final wake-up if the transfer finishes during a bridge round trip.
     async function read(){
-      if(closed||document.hidden||busy||!window.littlecase?.rates)return
+      if(closed||document.hidden||!host?.rates)return
+      if(busy){queued=true;return}
       busy=true
+      queued=false
       try{
-        const snapshot=await window.littlecase.rates()
-        if(!closed)show(last=>!last.history.length&&!last.jobs.length&&!snapshot.history.length&&!snapshot.jobs.length?last:snapshot)
+        const snapshot=await host.rates()
+        if(!closed)show(snapshot)
       }catch{/* Ignore a closing or unavailable bridge. */}
-      finally{busy=false}
+      finally{
+        busy=false
+        if(queued)void read()
+      }
     }
+    const unsubscribe=host.onRatesChanged?.(read)
+    const onShow=host.onPanelShow?.(read)
+    const timer=unsubscribe?undefined:setInterval(read,750)
     void read()
-    const timer=setInterval(read,750)
     document.addEventListener('visibilitychange',read)
-    return ()=>{closed=true;clearInterval(timer);document.removeEventListener('visibilitychange',read)}
+    return ()=>{
+      closed=true
+      unsubscribe?.()
+      onShow?.()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',read)
+    }
   },[])
   return rates
 }
@@ -75,7 +91,7 @@ function remaining(job:Job){
 // Use both an arrow and text so the two series remain distinguishable without color.
 function Reading({rates,dir,compact=false}:{rates:Rates;dir:Direction;compact?:boolean}){
   const last=rates.history.at(-1)
-  const speed=last&&last.age<2?last[dir]:0
+  const speed=rates.live?.[dir]??(last&&last.age<2?last[dir]:0)
   if(compact&&!speed&&!rates.jobs.some(job=>job.direction===dir))return null
   const [value,unit]=rate(speed)
   return <span data-speed={dir} className="lw-reading">
