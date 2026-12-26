@@ -16,7 +16,7 @@ private func rate(_ bytes:Int64) -> (String,String) {
 }
 
 struct RateButton: View {
-    let traffic: FileTraffic
+    @ObservedObject var traffic: FileTraffic
     var opening: ()->Void = {}
     @State private var detail = false
 
@@ -56,7 +56,7 @@ struct RateButton: View {
 }
 
 struct RatePanel: View {
-    let traffic: FileTraffic
+    @ObservedObject var traffic: FileTraffic
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

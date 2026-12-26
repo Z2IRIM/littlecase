@@ -132,7 +132,11 @@ struct SettingsView: View {
                     row("Send to LittleCase","paperplane","",.selected)
                 }
                 group("应用") {
-                    row("关于 LittleCase","info.circle",updates.badge ? "有新版本" : AppVersion.installed?.version ?? "",.updates)
+                    row("检查更新","arrow.clockwise",updates.checking ? "正在检查" : (updates.badge ? "有新版本" : ""),.updates) {
+                        updates.check(inbox)
+                    }
+                    Divider()
+                    row("关于 LittleCase","info.circle",AppVersion.installed?.version ?? "",.updates)
                 }
             }.padding(.horizontal,19).padding(.bottom,24)
         }
@@ -175,9 +179,12 @@ struct SettingsView: View {
         }
     }
 
-    // Navigate only when a real action is selected.
-    private func row(_ title:String,_ icon:String,_ value:String,_ target:Panel) -> some View {
-        Button { panel = target } label: {
+    // Run explicit actions on tap only, before presenting the shared detail sheet.
+    private func row(_ title:String,_ icon:String,_ value:String,_ target:Panel,action:(() -> Void)? = nil) -> some View {
+        Button {
+            action?()
+            panel = target
+        } label: {
             HStack {
                 label(title,icon)
                 Spacer()
