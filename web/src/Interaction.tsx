@@ -1,6 +1,7 @@
 import { useState,type FormEvent } from 'react'
 import { api,type Item,type Values,type Field } from './api'
 import { mark } from './marks'
+import { Icon,label as actionLabel } from './windows/RoomActions'
 
 // Build a draft only from the declared controls; optional empty single-selects stay absent.
 function initial(fields:Field[]) {
@@ -66,7 +67,8 @@ export function Interaction({item,drafts,reload}:{item:Item;drafts:Drafts;reload
     {error && <div className="lc-error" role="alert">{error}</div>}
     <div className="lc-actions">
       <span className="lc-small">发回 {item.source}{item.task?' · '+item.task:''}</span>
-      <button className="lc-blue" disabled={busy}>{mark('send')}{question?'发送回答':'提交配置'}</button>
+      <button className="lc-blue" disabled={busy} {...actionLabel(question?'发送回答':'提交配置')}>
+        {window.littlecase?.panel?<Icon name="arrow"/>:<>{mark('send')}{question?'发送回答':'提交配置'}</>}</button>
     </div>
   </form>
 }

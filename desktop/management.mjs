@@ -21,6 +21,7 @@ function dismiss(){
   const window=session.window
   if(!window.isDestroyed()){
     window.contentView.removeChildView(old)
+    window.emit('management-mode',false)
     window.webContents.send('management-closed')
     window.webContents.focus()
   }
@@ -32,7 +33,8 @@ function dismiss(){
 function resize(){
   if(!view)return
   const [width,height]=session.window.getContentSize()
-  view.setBounds({x:0,y:0,width,height})
+  const y=process.platform==='win32'?34:0
+  view.setBounds({x:0,y,width,height:height-y})
 }
 
 // Display only the bundled console document in an ephemeral partition.
@@ -51,6 +53,7 @@ export async function showManagement(){
   page.session.setPermissionCheckHandler(()=>false)
   page.session.setPermissionRequestHandler((_w,_p,done)=>done(false))
   page.once('render-process-gone',()=>{if(view===panel)dismiss()})
+  session.window.emit('management-mode',true)
   session.window.contentView.addChildView(panel)
   resize()
   try{await page.loadURL(entry.href);page.focus();return true}
@@ -72,8 +75,8 @@ ipcMain.handle('manage',async(event,request)=>{
 })
 ipcMain.handle('copy-grant',(event,code,full)=>{
   if(!trusted(event)||typeof code!=='string'||!/^[a-f0-9]{32}$/.test(code))return false
-  clipboard.writeText(full?JSON.stringify({littlecase:1,origin:session.profile.origin,code}):code)
-  return true
+  return clipboard.writeText(full?JSON.stringify({littlecase:1,origin:session.profile.origin,code}):code)
+    .then(()=>true,()=>false)
 })
 ipcMain.handle('exit-management',event=>{
   if(trusted(event)&&!changing)setImmediate(dismiss)

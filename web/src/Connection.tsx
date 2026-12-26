@@ -1,6 +1,7 @@
 import { useEffect,useRef,useState,type FormEvent } from 'react'
 import { api,copyText,type Notice,type Session } from './api'
 import { Brand } from './marks'
+import { Icon } from './windows/RoomActions'
 import { drawInvitation } from './pairingQR'
 
 // The instance origin is fixed by the page URL. Never ask the user to paste a long-term key.
@@ -37,6 +38,11 @@ export function Pairing({reload,reason}:{reload:()=>void; reason:string}) {
 
 // Show each paired device once, irrespective of its number of projects or agent sessions.
 export function DeviceList({session,notice,issue=false}:{session:Session;notice:Notice;issue?:boolean}) {
+  const compact=!!window.littlecase?.panel
+  // Preserve descriptive names for screen readers and mouse users in the icon rail.
+  function action(title:string,icon:string){
+    return compact?<span title={title} aria-label={title} role="img"><Icon name={icon}/></span>:title
+  }
   const issued=useRef(false)
   const [now,setNow]=useState(Date.now)
   const [result,setResult]=useState('')
@@ -109,15 +115,16 @@ export function DeviceList({session,notice,issue=false}:{session:Session;notice:
   return <>
     {!issue&&window.littlecase && <>
       <p>{origin}</p>
-      <label className="device-row"><input type="checkbox" checked={reminders??false} disabled={busy || reminders===undefined} onChange={e=>
-        toggleReminders(e.target.checked)}/> 提醒所有新条目</label>
+      {!compact&&<label className="device-row"><input type="checkbox" checked={reminders??false} disabled={busy || reminders===undefined} onChange={e=>
+        toggleReminders(e.target.checked)}/> 提醒所有新条目</label>}
     </>}
     {!issue&&session.devices.map(device=><div className="lc-line device-row" key={device.id}>
       <div>{device.name}{session.id===device.id && <div className="lc-small">当前设备</div>}</div>
       {confirm===device.id ? <div className="lc-line">
-        <button onClick={()=>select('')}>取消</button>
-        <button className="lc-error" disabled={busy} onClick={()=>change(device.id)}>确认撤销</button>
-      </div> : <button className="lc-plain" onClick={()=>select(device.id)}>撤销连接</button>}
+        {compact&&<span>确认撤销连接？</span>}
+        <button onClick={()=>select('')}>{action('取消','x')}</button>
+        <button className="lc-error" disabled={busy} onClick={()=>change(device.id)}>{action('确认撤销','ok')}</button>
+      </div> : <button className="lc-plain" onClick={()=>select(device.id)}>{action('撤销连接','remove')}</button>}
     </div>)}
     {!issue&&<p>撤销后，该设备及其所有会话需要重新配对。已下载的副本仍保留在设备上。</p>}
     {result&&<p role="status">{result}</p>}
@@ -132,19 +139,19 @@ export function DeviceList({session,notice,issue=false}:{session:Session;notice:
         <p>在 iPhone 的连接页选择「扫码添加」。请勿分享二维码或配对码。</p>
       </>}
       <code>{invitation.code}</code>
-      <button className="lc-plain" onClick={()=>copyText(invitation.code,notice)}>复制</button>
+      <button className="lc-plain" onClick={()=>copyText(invitation.code,notice)}>{action('复制','copy')}</button>
       {askCancel?<div role="group" aria-label="确认作废">
         <p>二维码和文字码将同时失效，已配对设备保持连接。</p>
         <div className="setup-actions">
-          <button className="lc-plain" disabled={busy} onClick={()=>ask(false)}>取消</button>
-          <button className="lc-outline" disabled={busy} onClick={cancel}>确认作废</button>
+          <button className="lc-plain" disabled={busy} onClick={()=>ask(false)}>{action('取消','x')}</button>
+          <button className="lc-outline" disabled={busy} onClick={cancel}>{action('确认作废','ok')}</button>
         </div>
       </div>:<div className="setup-actions">
-        {invitation.id&&<button className="lc-plain" disabled={busy} onClick={()=>ask(true)}>作废</button>}
-        {(origin||!window.littlecase)&&<button className="lc-outline" onClick={()=>copyText(JSON.stringify({littlecase:1,origin:origin||location.origin,code:invitation.code}),notice)}>复制配对信息</button>}
+        {invitation.id&&<button className="lc-plain" disabled={busy} onClick={()=>ask(true)}>{action('作废','remove')}</button>}
+        {(origin||!window.littlecase)&&<button className="lc-outline" onClick={()=>copyText(JSON.stringify({littlecase:1,origin:origin||location.origin,code:invitation.code}),notice)}>{action('复制配对信息','clip')}</button>}
       </div>}
     </div>}
     {error && <div className="lc-error" role="alert">{error}</div>}
-    {!invitation&&<div className="lc-actions"><button disabled={busy} className="lc-blue" onClick={()=>change()}>{issue?'重新生成':'添加设备'}</button></div>}
+    {!invitation&&<div className="lc-actions"><button disabled={busy} className="lc-blue" onClick={()=>change()}>{issue?action('重新生成','retry'):action('添加设备','plus')}</button></div>}
   </>
 }

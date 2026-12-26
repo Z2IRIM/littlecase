@@ -5,11 +5,9 @@ import { mark } from './marks'
 type Job={file:File; op:string; state:string; progress:number; cancel?:()=>void}
 type Props={policy:Policy; write:(s?:string)=>void; done:()=>void; active:boolean}
 
-// Use a separate cancellable upload and durable operation identifier per file.
-export function Transfers({policy,write,done,active}:Props) {
-  const picker=useRef<HTMLInputElement>(null)
+// Keep cancellation, concurrency and durable operation ids identical across the desktop and browser.
+export function useUploads(done:()=>void) {
   const [queue,setQueue]=useState<Job[]>([])
-  const [over,setOver]=useState(false)
   const uploads=useRef(new Map<string,XMLHttpRequest>())
   const running=useRef(0)
   const mounted=useRef(true)
@@ -17,7 +15,8 @@ export function Transfers({policy,write,done,active}:Props) {
     mounted.current=false
     for (const xhr of uploads.current.values()) xhr.abort()
   },[])
-  function add(files:FileList) {
+  // Only queue files after the calling surface has accepted the selection.
+  function add(files:FileList|File[]) {
     setQueue(q=>[...q.filter(j=>j.state!=='已发送'),...Array.from(files,file=>({
       file,op:crypto.randomUUID(),state:'排队中',progress:0
     }))])
@@ -61,6 +60,14 @@ export function Transfers({policy,write,done,active}:Props) {
       xhr.send(file)
     }
   },[queue,done])
+  return {queue,setQueue,add,change}
+}
+
+// The browser and Mac keep their immediate drag, paste and file picker behavior.
+export function Transfers({policy,write,done,active}:Props) {
+  const picker=useRef<HTMLInputElement>(null)
+  const [over,setOver]=useState(false)
+  const {queue,setQueue,add,change}=useUploads(done)
   useEffect(()=>{
     function paste(e:ClipboardEvent) {
       if (!active || !e.clipboardData || (e.target as HTMLElement)?.closest('textarea,input,select,[contenteditable]')) return

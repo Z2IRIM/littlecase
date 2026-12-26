@@ -5,8 +5,14 @@ type SetupResult={
   exists?:boolean;ports?:boolean;pending?:boolean;installed?:string;proxy?:boolean;offline?:boolean
   hours?:number;mb?:number;policy?:{hours:number;mb:number};packages?:string[]
 }
+type WindowCommand='room'|'setup'|'pin'|'hide'|'minimize'|'maximize'|'close'|'picking'|'picked'
 interface Window {
   littlecase?: {
+    panel?(name:WindowCommand):Promise<boolean|undefined>
+    copyImage?(bytes:Uint8Array):Promise<boolean>
+    onPanelShow?(callback:()=>void):()=>void
+    onPanelEdge?(callback:(edge:'top'|'bottom')=>void):()=>void
+    onConsole?(callback:(open:boolean)=>void):()=>void
     setup(request:{op:string;[key:string]:unknown}):Promise<SetupResult>
     management():Promise<boolean>
     onManagementClose(handler:()=>void):()=>void

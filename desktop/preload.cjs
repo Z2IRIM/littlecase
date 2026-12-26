@@ -1,7 +1,21 @@
 const { contextBridge,ipcRenderer }=require('electron')
 
+// Subscribe without passing the privileged IPC event to page callbacks.
+function observe(channel,handler){
+  const listener=(_,value)=>handler(value)
+  ipcRenderer.on(channel,listener)
+  return ()=>ipcRenderer.removeListener(channel,listener)
+}
+
 // Expose finite operations only. The page cannot select system paths or execute arbitrary IPC.
 contextBridge.exposeInMainWorld('littlecase',{
+  ...process.platform==='win32'?{
+    panel:name=>ipcRenderer.invoke('panel',name),
+    copyImage:bytes=>ipcRenderer.invoke('copy-image',bytes),
+    onPanelShow:callback=>observe('panel-show',callback),
+    onPanelEdge:callback=>observe('panel-edge',callback),
+    onConsole:callback=>observe('panel-management',callback)
+  }:{},
   instance:()=>ipcRenderer.invoke('instance'),
   setup:input=>ipcRenderer.invoke('setup',input),
   management:()=>ipcRenderer.invoke('management'),

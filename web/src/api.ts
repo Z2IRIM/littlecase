@@ -18,7 +18,7 @@ export const types = {
   notification:'通知', progress:'进度', chart:'图表'
 }
 export type Item = {
-  id:string; seq:number; category:string; title:string; type:keyof typeof types; source:string; created:number
+  id:string; seq:number; category:string; title:string; type:keyof typeof types; source:string; deviceId?:string; created:number
   text?:string; file?:Stored; summary?:string; attachments?:Attachment[]; task?:string; project?:string
   verified?:string[]; unverified?:string[]; chart?:Chart; fields?:Field[]; result?:Values
   status?:'open'|'submitted'|'received'|'cancelled'
@@ -77,6 +77,7 @@ export async function copyText(text:string,notice:Notice) {
     if (window.littlecase) await window.littlecase.copy(text)
     else await navigator.clipboard.writeText(text)
     notice('已复制')
+    return true
   }
-  catch { notice('无法访问剪贴板，请选择原文手动复制') }
+  catch { notice('无法访问剪贴板，请选择原文手动复制');return false }
 }

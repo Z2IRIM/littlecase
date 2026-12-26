@@ -1,11 +1,11 @@
-import { useEffect,useState } from 'react'
+import { useEffect,useState,type ReactNode } from 'react'
 import { copyText,disconnected,types,stamp,shortTime,size,type Stored,type Item,type Notice } from './api'
 import { mark } from './marks'
 import { ChartView } from './ChartView'
 import { Interaction,type Drafts } from './Interaction'
 
 // Refresh preview status independently of the full feed. Never interpret uploaded text as markup.
-function PlainFile({url}:{url:string}) {
+export function PlainFile({url}:{url:string}) {
   const [preview,set]=useState('读取中…')
   useEffect(()=>{
     const abort=new AbortController()
@@ -73,7 +73,7 @@ export function FileView({file}:{file:Stored}) {
 }
 
 // Keep the title, sender and acknowledgement separate from the submitted data.
-export function Detail({item,notice,drafts,reload}:{item:Item;notice:Notice;drafts:Drafts;reload:()=>void}) {
+export function Detail({item,notice,drafts,reload,attachment}:{item:Item;notice:Notice;drafts:Drafts;reload:()=>void;attachment?:(file:Stored)=>ReactNode}) {
   const [opened,expand]=useState('')
   return <article className="lc-detail">
     <div className="lc-source">
@@ -100,7 +100,7 @@ export function Detail({item,notice,drafts,reload}:{item:Item;notice:Notice;draf
             onClick={()=>expand(a.id && opened!==a.id?a.id:'')}>
             {mark('file')}{a.name}<span className="lc-small">{a.state==='ready'?size(a.bytes):a.state==='expired'?'已过期':'附件缺失'}</span>
           </button>
-          {a.id && opened===a.id && <FileView file={a}/>}
+          {a.id && opened===a.id && (attachment?attachment(a):<FileView file={a}/>)}
         </div>)}
       </>}
     </>}

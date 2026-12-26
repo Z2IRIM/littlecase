@@ -2,10 +2,11 @@ import { useEffect,useRef,useState,type FormEvent } from 'react'
 import { api,receipt,type Session,type Notice } from './api'
 import { mark } from './marks'
 import { DeviceList } from './Connection'
+import {Icon,label} from './windows/RoomActions'
 
 export type Panel = 'devices'|'rules'|'text'|'invite'|'settings'
 type SettingsProps={desktop?:SetupResult;open:(page:Panel)=>void;manage:()=>void;migrate:()=>void}
-type Props = { panel:Panel; session:Session; close:()=>void; notice:Notice
+type Props = { panel:Panel; session:Session; close:()=>void; notice:Notice; message?:string
   draft:string; edit:(text:string)=>void; refresh:()=>void;settings:SettingsProps }
 
 // Entries depend on local management capability, independent of inbox membership.
@@ -33,7 +34,8 @@ function Settings({session,options,close}:{session:Session;options:SettingsProps
 }
 
 // Keep the user's draft and operation id until a server acknowledgement arrives.
-export function Compose({panel,session,close,notice,draft,edit,refresh,settings}:Props) {
+export function Compose({panel,session,close,notice,draft,edit,refresh,settings,message}:Props) {
+  const compact=!!window.littlecase?.panel
   const ref=useRef<HTMLDialogElement>(null)
   const op=useRef('')
   const [busy,setBusy]=useState(false)
@@ -76,10 +78,12 @@ export function Compose({panel,session,close,notice,draft,edit,refresh,settings}
             </>}
           {error && <div role="alert" className="lc-error">{error}</div>}
           <div className="lc-actions">
-            <button type="button" className="lc-outline" disabled={busy} onClick={close}>取消</button>
-            <button className="lc-blue" disabled={busy || (text&&!draft.trim())}>{text?'发送':'保存'}</button>
+            {!compact&&<button type="button" className="lc-outline" disabled={busy} onClick={close}>取消</button>}
+            <button className="lc-blue" disabled={busy || (text&&!draft.trim())} {...label(text?'发送':'保存')}>
+              {compact?<Icon name="ok"/>:text?'发送':'保存'}</button>
           </div>
         </form>}
     </div>
+    {message&&<div role="status" className="lw-toast">{message}</div>}
   </dialog>
 }

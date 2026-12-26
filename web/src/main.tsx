@@ -11,6 +11,7 @@ import { Detail } from './Detail'
 import type { Drafts } from './Interaction'
 import './inbox.css'
 import './app.css'
+import { WindowsRoom,WindowsTitle } from './windows/WindowsRoom'
 
 // Unmount the complete private UI as soon as any request reports revocation.
 function App() {
@@ -135,6 +136,10 @@ function App() {
       document.removeEventListener('visibilitychange',wake)
     }
   },[session?.id,refresh,reconnect])
+  const paired=!!(session&&desktop&&(!desktop.legacy||skipped))
+  useEffect(()=>{
+    if(!busy&&desktop&&!paired)void window.littlecase?.panel?.('setup')
+  },[busy,!!desktop,paired])
   if(!session && busy || window.littlecase&&!desktop) return <main className="connect-page"><Brand/></main>
   if(window.littlecase&&desktop&&(!session||desktop.legacy&&!skipped))
     return <Start key={session?.id||'new'} info={desktop} reason={reason} ready={ready} skip={()=>skip(true)} manage={manage}/>
@@ -143,6 +148,8 @@ function App() {
       <button className="lc-blue" onClick={refresh}>重新连接</button></section>
   </main>
   if(!session) return <Pairing reload={refresh} reason={reason}/>
+  if(window.littlecase?.panel&&desktop)return <WindowsRoom key={session.id} session={session} online={online&&live}
+    refresh={reconnect} revision={refreshNo} desktop={desktop} invite={invite} manage={manage} migrate={()=>skip(false)}/>
   return <Inbox key={session.id} session={session} online={online && live} refresh={reconnect} revision={refreshNo}
     desktop={desktop} invite={invite} manage={manage} migrate={()=>skip(false)}/>
 }
@@ -196,4 +203,4 @@ function Inbox({session,online,refresh,revision,desktop,invite,manage,migrate}:{
   </div>
 }
 
-createRoot(document.getElementById('root')!).render(<App/>)
+createRoot(document.getElementById('root')!).render(<>{window.littlecase?.panel&&<WindowsTitle/>}<App/></>)

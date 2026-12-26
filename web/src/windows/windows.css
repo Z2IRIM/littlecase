@@ -1,0 +1,81 @@
+/* The paired flyout has no OS frame. Setup and the privileged console keep a title strip. */
+#root .lw-symbols {position:absolute;pointer-events:none}
+#root .win-title {display:flex;align-items:center;height:34px;background:var(--paper);app-region:drag;user-select:none}
+#root .win-title strong {flex:1;font-size:13px;padding-left:14px}
+#root .win-title button {app-region:no-drag;width:45px;height:34px}
+#root .win-title button:hover {background:var(--field)}
+#root .win-title button:last-child:hover {background:#c42b1c;color:white}
+#root .win-title svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
+#root:has(.win-room) .win-title:not(.win-admin),#root:has(.win-admin) .win-room {display:none}
+#root .win-title ~ :is(.lc-setup,.connect-page) {min-height:calc(100dvh - 34px)}
+#root .win-room .lw-window {--brand:var(--tint);--paper:var(--tile);--field:var(--rail);--dim:var(--cap);--edge:var(--hair);--rule:var(--hair);--action:var(--tint)}
+#root .win-room[data-theme=dark] {color-scheme:dark}
+#root .win-room[data-theme=light] {color-scheme:light}
+#root .win-room .lw-rail .lw-track {top:0}
+#root .win-room .lw-dot[data-offline=true] {background:var(--orange)}
+#root .win-room .lw-head {user-select:none}
+#root .win-room .lw-feed {flex:1;min-height:0;position:relative;display:flex}
+#root .win-room .lw-stream {min-width:0}
+#root .win-room .lw-more {display:flex;margin:3px auto}
+#root .win-room .lw-jump {position:absolute;bottom:8px;right:16px;background:var(--float);box-shadow:0 3px 15px var(--shadow)}
+#root .win-room .lw-invert svg {rotate:180deg}
+#root .win-room .lw-empty {margin:auto;text-align:center;padding-block:22px;color:var(--cap)}
+#root .win-room .lw-label strong {overflow-wrap:anywhere}
+#root .win-room .lw-message .lw-preview {max-width:calc(100% - 75px)}
+#root .win-room .lw-preview {min-width:40px;min-height:40px;background:var(--tile)}
+#root .win-room .lw-preview img {display:block;max-width:100%;max-height:var(--lw-img);object-fit:contain;width:auto;height:auto}
+#root .win-room .lw-badge img {width:44px;height:46px;border-radius:12px;object-fit:cover}
+#root .win-room .lw-open:is(:hover,:active,:focus) {background:transparent}
+#root .win-room .lw-file:has(:focus-visible),#root .win-room .lw-hline:has(:focus-visible) {outline:2px solid var(--tint);outline-offset:1px}
+#root .win-room .lw-open:focus-visible {outline:0}
+#root .win-room .lw-file .lw-round:focus-visible {outline-color:currentColor}
+#root .win-room .lw-input textarea {field-sizing:content;min-height:43px;max-height:135px;padding:10px 14px;overflow-y:auto;outline:none}
+#root .win-room .lw-input .lw-send:disabled {opacity:0}
+#root .win-room .lw-jobs {max-height:min(19dvh,140px);overflow:auto;padding:4px 8px;margin-bottom:6px;scrollbar-width:thin}
+#root .win-room .lw-jobs strong {font-size:12px}
+#root .win-room .lw-tabs i {width:25%;background:transparent}
+#root .win-room .lw-tabs i::after {content:"";position:absolute;inset:0 35%;border-radius:3px;background:var(--tint)}
+#root .win-room .lw-hline {border-radius:12px;padding:0 4px}
+#root .win-room .lw-hline:hover {background:var(--hover)}
+#root .win-room .lw-option {cursor:pointer}
+#root .win-room .lw-option input {cursor:pointer}
+#root .win-room .lw-count {overflow-wrap:anywhere}
+#root .win-room .lw-overlay {width:100%;height:100%;max-width:none;max-height:none;color:var(--ink);padding:0;margin:0;border:0}
+#root .win-room .lw-overlay::backdrop {background:transparent}
+#root .win-room .lw-overlay:not([open]) {display:none}
+#root .win-room .lw-dialog .lw-body {min-height:0}
+#root .win-room .lw-bar h2 {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+#root .win-room .lw-viewer h2 {display:block}
+#root .win-room .lw-viewer .lw-body {word-break:break-word}
+#root .win-room .lw-viewer .lw-caption {max-height:15dvh;overflow:auto}
+#root .win-room .lw-viewer .lw-vport {cursor:zoom-out}
+#root .win-room .lw-original {cursor:zoom-in}
+#root .win-room .lw-viewer .lw-nav {z-index:1}
+#root .win-room :is(audio,video) {max-width:100%;max-height:60dvh;margin-top:12px}
+#root .win-room .lc-dialog {background:var(--tile);width:calc(100% - 28px);border-radius:22px}
+#root .win-room .lc-dialog :is(.lc-plain,.lc-outline,.lc-blue,.device-row button),#root .win-room .lc-detail .lc-blue {
+  width:36px;height:36px;padding:0;border-radius:50%;display:inline-grid;place-items:center;flex:none
+}
+#root .win-room :is(.lc-dialog,.lc-detail) .lc-blue {color:var(--on);background:var(--tint)}
+#root .win-room .lc-detail {padding:0;max-width:100%;width:100%;min-height:0}
+#root .win-room .lc-detail h1 {font-size:18px;margin:12px 0}
+#root .win-room .lw-body .lc-detail :is(textarea,input[type=text]) {background:var(--rail);padding:10px;border:1px solid var(--hair)}
+#root .win-room .lw-body .lc-detail .lc-option {padding:8px 10px}
+#root .win-room .lw-body .lc-detail .lc-option[aria-pressed=true] {color:var(--on);background:var(--tint)}
+#root .win-room .lw-attachment .lw-tools {justify-content:flex-end}
+#root .win-room :is(.lw-mini,.lw-close,.lw-tool,.lw-secondary,.lw-primary,.lw-nav):disabled {opacity:.45}
+#root .win-room :is(button,select,input):focus-visible {outline-offset:-2px}
+#root .win-room .lw-overlay .lw-dialog {color:var(--ink)}
+#root .win-room .lw-viewer .lw-dialog {color:#f7f8fc}
+#root .win-room .lw-overlay .lw-bar button {flex:none}
+@keyframes lw-pane {from {opacity:0;translate:0 5px}}
+@keyframes lw-pop {from {opacity:0;scale:.92}}
+@keyframes lw-show {from {opacity:0}}
+@media (prefers-reduced-motion:no-preference) {
+  #root .win-room :is([data-pane],.lw-row,.lw-pending,.lw-filters,.lw-toast) {animation:lw-pane .21s var(--lw-curve)}
+  #root .win-room :is(.lw-popup,.lw-dialog,.lc-dialog[open],.lw-jump) {animation:lw-pop .23s var(--lw-spring)}
+  #root .win-room .lw-viewer .lw-dialog {animation:lw-show .16s ease-out}
+  #root .win-room .lw-avatars [aria-pressed=true] .lw-user {animation:lw-pop .24s var(--lw-spring)}
+  #root .win-room .lw-mini svg:has(use[href="#lw-ok"]) {animation:lw-pop .22s var(--lw-spring);color:var(--tint)}
+  #root .win-room .lw-hline {transition:background .15s}
+}

@@ -59,9 +59,9 @@ async function diagnose(value){
 }
 
 // Parse only the exact invitation format; do not expose unrelated clipboard content.
-function paste(){
+async function paste(){
   try {
-    const raw=clipboard.readText()
+    const raw=await clipboard.readText()
     ensure(raw.length<1024)
     const value=JSON.parse(raw)
     ensure(value.littlecase===1&&typeof value.origin==='string'&&typeof value.code==='string'&&/^[a-f0-9]{32}$/i.test(value.code))
@@ -195,7 +195,7 @@ export class Setup {
     this.busy=true
     try{
       switch(input?.op){
-        case 'paste':return paste()
+        case 'paste':return await paste()
         case 'diagnose':return await diagnose(input.origin)
         case 'key':{
           const result=await dialog.showOpenDialog(this.window,{title:'选择 SSH 私钥',properties:['openFile']})

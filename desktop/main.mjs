@@ -1,4 +1,5 @@
-import { app,BrowserWindow,clipboard,dialog,ipcMain,Notification,protocol,session } from 'electron'
+import { app,BrowserWindow,clipboard,ClipboardItem,dialog,ipcMain,Notification,protocol,session } from 'electron'
+import { createPanel } from './panel.mjs'
 import { fileURLToPath } from 'node:url'
 import { createWriteStream,existsSync,readFileSync,writeFileSync } from 'node:fs'
 import { unlink,rename } from 'node:fs/promises'
@@ -13,7 +14,8 @@ protocol.registerSchemesAsPrivileged([{scheme:'littlecase',privileges:{
 }}])
 app.setName('LittleCase')
 app.setAppUserModelId('org.littlecase.desktop')
-let win
+const windows=process.platform==='win32'
+let win,panel
 let setup
 let settings
 let reminders=false
@@ -31,7 +33,12 @@ function action(name,handler) {
 // Save only to an OS-selected destination. Replace the selected path after a complete stream.
 async function save(id,name) {
   if(!uuid.test(id) || typeof name!=='string' || name!==basename(name) || /[\\/:*?"<>|\0]/.test(name) || name.length>255)return 'invalid'
-  const choice=await dialog.showSaveDialog(win,{defaultPath:join(app.getPath('downloads'),name)})
+  let folder=''
+  try{folder=app.getPath('downloads')}catch{/* Let the OS choose its default directory. */}
+  panel?.command('picking')
+  let choice
+  try{choice=await dialog.showSaveDialog(win,{defaultPath:join(folder,name)})}
+  finally{panel?.command('picked')}
   if(choice.canceled || !choice.filePath)return 'cancelled'
   const temp=choice.filePath+'.'+randomUUID()+'.part'
   let created=false
@@ -50,6 +57,26 @@ async function save(id,name) {
   }
 }
 
+// Accept a still PNG only, never an arbitrary OS format or untrusted source URL.
+async function copyImage(data){
+  if(!windows||!(data instanceof Uint8Array)||data.length<33||data.length>256*1024*1024)return false
+  const bytes=Buffer.from(data.buffer,data.byteOffset,data.byteLength)
+  if(bytes.toString('hex',0,16)!=='89504e470d0a1a0a0000000d49484452')return false
+  const pixels=bytes.readUInt32BE(16)*bytes.readUInt32BE(20)
+  if(!pixels||pixels>64*1024*1024)return false
+  const image=new Blob([bytes],{type:'image/png'})
+  await clipboard.write([new ClipboardItem({'image/png':image})])
+  return true
+}
+
+// Reopen a hidden tray panel as well as an ordinary desktop window.
+function reveal(){
+  if(panel)return panel.show()
+  if(win?.isMinimized())win.restore()
+  win?.show()
+  win?.focus()
+}
+
 // The OS sees only a generic label. Reopening always asks the server for the current item.
 function notify(id) {
   if(!reminders || typeof id!=='string' || !uuid.test(id) || notices.has(id) || !Notification.isSupported())return
@@ -57,9 +84,7 @@ function notify(id) {
   notices.set(id,toast)
   toast.on('click',()=>{
     if(win?.isDestroyed() || !win)return
-    if(win.isMinimized())win.restore()
-    win.show()
-    win.focus()
+    reveal()
     win.webContents.send('open-item',id)
   })
   for(const event of ['close','failed'])toast.once(event,()=>notices.delete(id))
@@ -69,7 +94,7 @@ function notify(id) {
 // Keep system integration local, deny permission escalation and block all remote page loads.
 function createWindow() {
   win=new BrowserWindow({
-    width:1100,height:820,minWidth:320,minHeight:440,show:false,autoHideMenuBar:true,
+    width:1100,height:820,minWidth:320,minHeight:440,show:false,autoHideMenuBar:true,frame:!windows,
     webPreferences:{
       preload:fileURLToPath(new URL('./preload.cjs',import.meta.url)),
       nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true,webviewTag:false
@@ -77,10 +102,24 @@ function createWindow() {
   })
   win.removeMenu()
   setup=setupWindow(win)
+  if(windows)panel=createPanel(win)
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',e=>e.preventDefault())
-  win.once('ready-to-show',()=>win.show())
-  win.on('closed',()=>{win=null})
+  // A paired launch waits briefly for the renderer to choose its size. Never reopen on background refresh.
+  const current=win
+  let shown=false,timeout
+  function firstShow(){
+    if(shown||current.isDestroyed())return
+    shown=true
+    clearTimeout(timeout)
+    current.show()
+  }
+  current.once('panel-ready',firstShow)
+  current.once('ready-to-show',()=>{
+    if(!windows||!instance())firstShow()
+    else if(!shown)timeout=setTimeout(firstShow,2000)
+  })
+  win.on('closed',()=>{win=null;panel=null})
   win.loadURL(root).then(()=>{
     if(process.argv.includes('--manage')&&setup.available())void showManagement()
   })
@@ -89,8 +128,7 @@ function createWindow() {
 if(!app.requestSingleInstanceLock())app.quit()
 else app.whenReady().then(()=>{
   app.on('second-instance',(_event,args)=>{
-    if(win?.isMinimized())win.restore()
-    win?.focus()
+    reveal()
     if(win&&args.includes('--manage'))void showManagement()
   })
   trustSystem()
@@ -103,9 +141,17 @@ else app.whenReady().then(()=>{
   action('setup',input=>setup.task(input))
   action('management',()=>showManagement())
   action('save',save)
+  if(windows){
+    action('panel',name=>{
+      const result=panel.command(name)
+      if(name==='room'||name==='setup')win.emit('panel-ready')
+      return result
+    })
+    action('copy-image',copyImage)
+  }
   action('copy',text=>{
     if(typeof text!=='string'||text.length>100000)throw new Error('不支持复制')
-    clipboard.writeText(text)
+    return clipboard.writeText(text)
   })
   action('reminders',enabled=>{
     if(typeof enabled==='boolean') {

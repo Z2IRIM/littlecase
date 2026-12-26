@@ -6,7 +6,7 @@ const tabs=[['','全部'],['file','文件'],['text','剪贴板'],['agents','Agen
 const empty={category:'',source:'',type:'',query:''}
 
 // Keep the active page range stable as new messages arrive; reconcile all visible rows by id.
-export function useTimeline(revision:number) {
+export function useTimeline(revision:number,mode:'split'|'feed'|'paused'='split') {
   const [filters,set]=useState<Filters>(empty)
   const [page,show]=useState<Page>()
   const [pages,count]=useState(1)
@@ -23,12 +23,12 @@ export function useTimeline(revision:number) {
   const [hasNew,flag]=useState(false)
   const previous=useRef(0)
   const direct=useRef('')
-  useEffect(()=>window.littlecase?.onOpen(id=>{
+  useEffect(()=>mode==='split'?window.littlecase?.onOpen(id=>{
     direct.current=id
     pick(id)
     expand(true)
     bump(n=>n+1)
-  }),[])
+  }):undefined,[mode])
   function filter(key:Partial<Filters>) {
     direct.current=''
     set({...filters,...key})
@@ -41,6 +41,7 @@ export function useTimeline(revision:number) {
     flag(false)
   }
   useEffect(()=>{
+    if(mode==='paused')return
     let cancelled=false
     loadingSet(true)
     const timer=setTimeout(async()=>{
@@ -55,14 +56,14 @@ export function useTimeline(revision:number) {
         if(previous.current && previous.current!==result.anchor && ((side.current?.scrollTop||0)>100 || lastScroll.current>100)) flag(true)
         previous.current=result.anchor
         show(result)
-        pick(old=>direct.current || (result.items.some(x=>x.id===old) || (old && result.next) ? old : result.items[0]?.id || ''))
+        if(mode==='split')pick(old=>direct.current || (result.items.some(x=>x.id===old) || (old && result.next) ? old : result.items[0]?.id || ''))
         if (!result.total && !direct.current) expand(false)
         fail('')
       } catch(e){ if(!cancelled) fail((e as Error).message) }
       finally {if(!cancelled) loadingSet(false)}
     },filters.query ? 150:0)
     return ()=>{cancelled=true;clearTimeout(timer)}
-  },[filters,pages,revision,refresh])
+  },[filters,pages,revision,refresh,mode])
   useEffect(()=>{
     let cancelled=false
     detailFail('')

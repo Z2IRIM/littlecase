@@ -1,0 +1,96 @@
+@container lw (max-width:650px) {
+  #root .win-room .lw-rail {width:55px;padding:5px 6px 10px;gap:8px}
+  #root .win-room .lw-track {left:6px;right:6px}
+  #root .win-room .lw-head {min-height:58px;padding:0 89px 0 var(--lw-pad)}
+  #root .win-room [data-pane=room] .lw-head h1 {font-size:30px;letter-spacing:-1.1px}
+  #root .win-room .lw-head h1 {font-size:24px}
+  #root .win-room .lw-status {margin-right:0;gap:5px;font-size:13px}
+  #root .win-room .lw-status::after {content:"";display:block;height:17px;width:1px;background:var(--hair)}
+  #root .win-room .lw-devices {width:31px;height:34px}
+  #root .win-room .lw-devices .lw-i {width:19px;height:19px}
+  #root .win-room .lw-rail button,#root .win-room .lw-track {height:42px;border-radius:12px}
+  #root .win-room .lw-rail button .lw-i {height:21px;width:21px}
+  #root .win-room .lw-track::before {content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:var(--tint);border-radius:3px}
+  #root .win-room .lw-row {margin-top:10px}
+  #root .win-room .lw-open {padding:10px}
+  #root .win-room .lw-thread {gap:4px}
+  #root .win-room .lw-message .lw-bubble:not(.lw-file) {padding:9px 13px}
+  #root .win-room .lw-message .lw-file {width:246px}
+  #root .win-room .lw-compose {padding:7px 0 14px}
+  #root .win-room .lw-line {gap:9px}
+  #root .win-room .lw-add {width:42px;height:42px}
+  #root .win-room .lw-send {width:34px;height:34px;margin:4.5px 5px 4.5px 0}
+  #root .win-room textarea {padding:10px 14px}
+  #root .win-room .lw-popup {bottom:54px}
+  #root .win-room .lw-account {display:flex}
+  #root .win-room .lw-day:not(:first-child) {margin-top:36px}
+  #root .win-room .lw-hline .lw-tools {gap:0}
+  #root .win-room .lw-tools .lw-mini {padding-inline:6px}
+  #root .win-room .lw-hline .lw-open {gap:8px}
+  #root .win-room .lw-user,#root .win-room .lw-av {width:32px;height:32px}
+  #root .win-room .lw-row {gap:7px}
+}
+@container lw (max-width:530px) {
+  #root .win-room .lw-work {--lw-pad:15px}
+  #root .win-room .lw-rail {width:55px;padding-inline:6px}
+  #root .win-room .lw-track {left:6px;right:6px}
+  #root .win-room .lw-hline .lw-mini,#root .win-room .lw-hline .lw-round {width:31px;min-width:31px;height:32px}
+  #root .win-room .lw-hline .lw-tools {gap:0}
+  #root .win-room .lw-hline time {font-size:11px}
+  #root .win-room .lw-option {gap:7px;padding-inline:10px;font-size:13px}
+  #root .win-room .lw-option .lw-tail {font-size:12px}
+  #root .win-room .lw-tabs button {font-size:13px}
+  #root .win-room .lw-viewer .lw-bar {padding:9px;gap:6px;flex-wrap:wrap}
+  #root .win-room .lw-viewer .lw-bar h2 {min-width:0}
+  #root .win-room .lw-viewer .lw-bar .lw-tools {flex:none;gap:6px}
+  #root .win-room .lw-vport {inset:0 40px}
+  #root .win-room .lw-nav {left:2px;width:35px}
+  #root .win-room .lw-nav:last-child {right:2px}
+  #root .win-room .lw-zoom {gap:1px;padding-inline:3px}
+  #root .win-room .lw-tool {padding-inline:7px}
+}
+@container lw (max-width:412px) {
+  #root .win-room .lw-work {--lw-pad:10px}
+  #root .win-room .lw-message {gap:1px}
+  #root .win-room .lw-message .lw-tools {flex-direction:column}
+  #root .win-room .lw-rail {width:49px;padding-inline:3px}
+  #root .win-room .lw-track {left:3px;right:3px}
+  #root .win-room .lw-sys {right:4px}
+  #root .win-room .lw-head {padding-right:80px;gap:4px}
+  #root .win-room .lw-status {font-size:12px;gap:3px}
+  #root .win-room .lw-rail .lw-brand svg {width:23px;height:23px}
+  #root .win-room .lw-row {gap:5px}
+  #root .win-room .lw-user,#root .win-room .lw-av {width:29px;height:29px}
+  #root .win-room .lw-head h1 {font-size:23px}
+  #root .win-room .lw-hline .lw-open {gap:5px}
+  #root .win-room .lw-option {gap:5px}
+  #root .win-room .lw-option .lw-i {width:16px}
+  #root .win-room .lw-option .lw-tail {max-width:91px}
+  #root .win-room .lw-open {gap:7px;padding:10px}
+  #root .win-room .lw-hline {gap:1px}
+  #root .win-room .lw-tabs button {font-size:12px}
+  #root .win-room .lw-info strong {font-size:13px}
+  #root .win-room .lw-mini {padding-inline:3px}
+  #root .win-room .lw-hline .lw-tools {flex-direction:column}
+}
+@container lw (max-width:365px) {
+  #root .win-room [data-pane=room] .lw-head h1 {font-size:26px}
+  #root .win-room .lw-status .lw-dot {height:6px;width:6px}
+  #root .win-room .lw-status::after {display:none}
+  #root .win-room .lw-status {gap:2px}
+  #root .win-room .lw-devices {width:27px}
+}
+@media (pointer:coarse) {
+  #root .win-room .lw-sys {top:7px;gap:0;right:3px}
+  #root .win-room .lw-sys button {width:44px;height:44px}
+  #root .win-room .lw-rail button,#root .win-room .lw-rail .lw-track {height:44px}
+  #root .win-room .lw-head {padding-right:90px}
+  #root .win-room .lw-status {gap:2px}
+  #root .win-room .lw-status::after {display:none}
+  #root .win-room :is(.lw-mini,.lw-round,.lw-nav,.lw-tool,.lw-close,.lw-devices,.lw-choices button,.lw-primary,.lw-secondary,.lw-count button) {min-width:44px;min-height:44px}
+  #root .win-room .lw-vport {inset:0 48px}
+  #root .win-room :is(textarea,input[type=search]) {font-size:16px}
+}
+@media (prefers-reduced-motion:reduce) {
+  #root .win-room * {transition:none!important;animation:none!important}
+}
