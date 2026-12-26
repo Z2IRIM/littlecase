@@ -4,6 +4,21 @@ namespace LittleCase;
 
 internal sealed partial class Shell
 {
+    private const int DwmwaWindowCornerPreference=33;
+    private const int DwmwcpRound=2;
+
+    // Set a desktop compositor attribute on the native window, including its WebView2 children.
+    [DllImport("dwmapi.dll",ExactSpelling=true)]
+    private static extern int DwmSetWindowAttribute(nint window,int attribute,in int value,int size);
+
+    // Switching ShowInTaskbar recreates the HWND. Request system rounding for every new handle.
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))
+            _=DwmSetWindowAttribute(Handle,DwmwaWindowCornerPreference,DwmwcpRound,sizeof(int));
+    }
+
     private readonly NotifyIcon tray=new();
     private readonly System.Windows.Forms.Timer blur=new(){Interval=150};
     private bool inbox,flyout,pinned,choosing;

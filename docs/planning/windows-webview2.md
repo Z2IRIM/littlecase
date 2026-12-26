@@ -1,6 +1,15 @@
-# Windows 0.8.0 迁移到 WebView2
+# Windows 0.8 系列迁移到 WebView2
 
 Windows 客户端改用系统 WebView2，沿用 0.7.0 的 React 收件箱和服务管理页面。宿主及安装运行环境发生变化，按正式版前的功能增强升至 0.8.0。服务端保留 0.9.0，iPhone 和 macOS 本次未发布。安装和构建见[桌面应用](../frontend/desktop.md)。
+
+## 0.8.1 外窗圆角
+
+0.8.0 只比对了 WebView2 内的页面，遗漏了最外层窗口。无边框 WinForms 窗口在本机没有自动圆角。0.8.1 在[窗口句柄创建时](../../desktop/webview/Panel.cs)请求 Windows 11 的 [DWM 系统圆角](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/ui/apply-rounded-corners)。切换托盘和普通窗口会改变 ShowInTaskbar，必须对重建的句柄重新设置。最大化和贴靠仍由系统控制。旧系统保留原窗口行为。
+
+- 同一台电脑、相同缩放和模拟消息下，在纯色底板上截取桌面合成后的窗口，保留四边各 6 个物理像素作参照。[0.8.0 直角](../frontend/reference/windows-webview2/corners-before-room.png)与 [0.8.1 圆角](../frontend/reference/windows-webview2/corners-after-room.png)的外窗都是 741 × 1115 物理像素，页面均为 471 × 708 逻辑像素。页面内部截图不能代替这项检查。
+- 对照首次打开、置顶后收起重开、进入服务管理、改变尺寸、最大化还原、返回 room 六种状态，逐行检查四个角处露出的底色。修复前四角均无底色，修复后 24 处轮廓相同。两个界面的 6 个静态资源逐字节不变。
+- 旧版更新器在隔离试装中曾返回安装错误。直接解包通过，随后原装 0.8.0 更新器连续三次完成验签、下载和安装。第一份成功结果的 51 个文件与发行包完全相符。未确定首次失败的原因，不更改旧安装器。失败时旧版仍可使用，必要时通过[手动安装](../frontend/desktop.md#安装与使用)切换。
+- [0.8.1 补丁](../releases/windows-0.8.1.txt)仅更新 Windows，安装包为 84,243,163 字节，SHA-256 为 `8b4e6f89026cd7c58f2165bbd032309ea44f4d4bdf3ebf7baba0f17382046bfb`。本机两个入口均指向 0.8.1，已在正式管理窗口读回圆角设置和服务正常状态。私有更新源验签及整包回读通过，匿名访问清单和安装包均为 401。
 
 ## 运行边界
 

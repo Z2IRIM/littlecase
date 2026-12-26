@@ -1,6 +1,6 @@
 # 桌面应用
 
-Windows 0.8.0 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
+Windows 0.8.1 内置服务端 0.9.0，已[移除收件箱备份和恢复](../planning/expiry-09.md)。客户端包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。Windows 使用[系统 WebView2 与本机宿主](../planning/windows-webview2.md)，macOS 保留 Electron 45.8.2。两端只运行应用内置页面，不加载服务器提供的脚本。Windows 更新清单有独立发行签名，EXE 尚无 Authenticode 签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
 
 ## 安装与使用
 
@@ -35,6 +35,8 @@ Windows 0.8.0 内置服务端 0.9.0，已[移除收件箱备份和恢复](../pla
 - 客户端升级与管理页的服务升级独立。发布和校验流程见[运行手册](../service/operations.md#发布客户端稳定版)。
 
 ## Windows 托盘与剪贴板
+
+Windows 11 的外窗圆角由[窗口控制](../../desktop/webview/Panel.cs)在每次创建窗口句柄时请求。托盘与管理模式切换可能重建句柄。保留系统在最大化和贴靠时的边缘行为。验收需检查桌面最终显示的四个角，WebView2 内页截图只能核对页面布局。详见[0.8.1 窗口对照](../planning/windows-webview2.md#081-外窗圆角)。
 
 - 配对后点击通知区域的 LittleCase 图标呼出或收起面板。固定后失焦仍置顶。关闭按钮、Alt+F4 只收起面板，右键托盘图标选择「退出 LittleCase」结束应用。收起保留编辑、阅读与传输状态，设备被撤销时卸载私有界面。
 - [窗口控制](../../desktop/webview/Panel.cs)根据点击位置、显示器工作区和 WebView2 的实际像素比计算边界，计入系统文字缩放。常规尺寸为 472 × 708，靠近任务栏、留出 10 个逻辑像素，空间不足时收缩。系统文件对话框临时阻止失焦收起。首次连接和 SSH 管理使用普通窗口尺寸，管理视图保留独立权限边界。
