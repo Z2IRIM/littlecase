@@ -2,7 +2,7 @@
 
 LittleCase 是一个自托管的私人收件箱。你可以在电脑上放入文件，关机后用手机取走，也可以从手机发回一段文字，在电脑上一键复制。
 
-当前分支包含[缩略图和并行传输](./docs/planning/streaming-thumbnails.md)。在源码目录手动运行服务前，请执行 `npm ci --prefix server --ignore-scripts --include=optional` 安装锁定的图片处理依赖。
+主线源码为服务端和桌面端 0.10.0、iPhone 0.9.0，包含[缩略图和并行传输](./docs/planning/streaming-thumbnails.md)。在源码目录手动运行服务前，请执行 `npm ci --prefix server --ignore-scripts --include=optional` 安装锁定的图片处理依赖。
 
 **已发布版本为服务端 0.9.0，[Windows 0.9.0](./docs/planning/box-clients.md)，[iPhone 0.8.0](./docs/planning/box-clients.md)。** 在 Box 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对、外观与 [iPhone 更新](./docs/frontend/ios.md#检查更新)。配对设备可下载管理员发布的待签 IPA。详见[客户端更新](./docs/planning/client-updates.md)和[原件到期与维护](./docs/planning/expiry-09.md)。
 
