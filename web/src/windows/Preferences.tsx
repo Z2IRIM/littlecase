@@ -13,7 +13,7 @@ const files=import.meta.glob<string>('../../../ios/App/Assets.xcassets/avatar-*.
 const artwork=new Map<string,string>()
 type Appearance=typeof defaults
 type Options={value:Appearance;change:(patch:Partial<Appearance>)=>void}
-export type Sheet=Panel|'appearance'|'avatar'
+export type Sheet=Panel|'appearance'|'avatar'|'rates'
 
 // Only persist known visual preferences on this computer, never session data or drafts.
 function readAppearance(){
@@ -51,7 +51,8 @@ export function Avatar({name}:{name:string}){
 }
 
 // Keep administrative entries gated by the host's existing capability checks.
-export function Preferences({session,online,desktop,open,manage,migrate,notice,value}:{
+export function Preferences({session,online,desktop,open,manage,migrate,notice,value,count}:{
+  count:number
   session:Session;online:boolean;desktop:SetupResult;open:(sheet:Sheet)=>void;manage:()=>void;migrate:()=>void;notice:Notice;value:Appearance
 }){
   const [alerts,setAlerts]=useState<boolean>()
@@ -75,6 +76,7 @@ export function Preferences({session,online,desktop,open,manage,migrate,notice,v
     <h3 className="lw-group-title">连接</h3>
     <div className="lw-set">
       {row('pc','已配对设备',session.devices.length+' 台',()=>open('devices'))}
+      {row('wave','传输速率',count?count+' 项':'空闲',()=>open('rates'))}
       {row('qr','添加设备','生成二维码',()=>open('invite'))}
     </div>
     <h3 className="lw-group-title">偏好</h3>

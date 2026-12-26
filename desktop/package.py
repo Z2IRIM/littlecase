@@ -51,7 +51,8 @@ def bundle(output, mac):
     manifest.update(main="desktop/main.mjs", productName="LittleCase", serviceVersion=service["version"])
     output.writestr(app+"package.json", json.dumps(manifest, ensure_ascii=False))
     files = ["desktop/main.mjs", "desktop/transport.mjs", "desktop/preload.cjs", "plugin/vault.mjs", "LICENSE"]
-    files += ["desktop/"+name+".mjs" for name in ("setup","channel","ssh","management","panel")]
+    files += ["desktop/"+name+".mjs" for name in ("setup","channel","ssh","management","panel",
+                                                "inbox-cache","transfer-meter","transfer-stream")]
     if not mac:
         files.append("ios/App/Assets.xcassets/AppIcon.appiconset/LittleCase.png")
     files += ["control/"+name for name in ("preload.cjs","entry.py","host.py","provision.py","worker.mjs","vault.mjs")]

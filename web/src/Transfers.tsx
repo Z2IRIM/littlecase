@@ -38,6 +38,7 @@ export function useUploads(done:()=>void) {
       xhr.setRequestHeader('Content-Type','application/octet-stream')
       xhr.setRequestHeader('X-Operation',op)
       xhr.setRequestHeader('X-File-Name',encodeURIComponent(file.name))
+      if(window.littlecase?.rates)xhr.setRequestHeader('X-LittleCase-Size',String(file.size))
       xhr.upload.onprogress=e=>change(op,{progress:Math.round(100*e.loaded/(e.total||file.size||1))})
       xhr.onabort=()=>{cancelled=true}
       xhr.onloadend=async()=>{

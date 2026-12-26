@@ -10,6 +10,7 @@ function observe(channel,handler){
 // Expose finite operations only. The page cannot select system paths or execute arbitrary IPC.
 contextBridge.exposeInMainWorld('littlecase',{
   ...process.platform==='win32'?{
+    rates:()=>ipcRenderer.invoke('rates'),
     panel:name=>ipcRenderer.invoke('panel',name),
     copyImage:bytes=>ipcRenderer.invoke('copy-image',bytes),
     onPanelShow:callback=>observe('panel-show',callback),

@@ -97,11 +97,13 @@ import UserNotifications
             let info = try JSONDecoder().decode(Snapshot.self, from: await client.data("session"))
             guard self.client?.device.device.id == info.id else { return }
             photoBatches.connect(info.id)
+            await cache.connect(client.device,serverTime:info.now)
+            guard self.client?.traffic === client.traffic, !Task.isCancelled else { return }
             cache.purgeExpired()
             session = info
             if force || revision != info.revision || !error.isEmpty {
                 error = ""
-                await loadRoom()
+                await loadRoom(restoring:!force && revision == -1 ? info.revision : nil)
                 guard self.client?.device.device.id == info.id else { return }
                 if category.isEmpty && source.isEmpty && query.isEmpty && type.isEmpty,
                    rows.count <= room.count, earlier == nil {
@@ -121,7 +123,7 @@ import UserNotifications
     }
 
     // Read unfiltered chat independently. Preserve loaded pages and the anchor while going back.
-    func loadRoom(more: Bool = false) async {
+    func loadRoom(more: Bool = false, restoring:Int? = nil) async {
         guard let client, !more || earlier != nil else { return }
         roomSerial += 1
         let serial = roomSerial
@@ -131,7 +133,15 @@ import UserNotifications
         let wanted = more ? 1 : max(1,room.count)
         do {
             repeat {
-                let page = try await client.page(request)
+                let page: Page
+                if request.isEmpty, let restoring, let hit = await cache.disk?.firstPage(revision:restoring) {
+                    page = hit
+                } else {
+                    let response = try await client.pageData(request)
+                    guard serial == roomSerial, !Task.isCancelled else { return }
+                    page = try JSONDecoder().decode(Page.self,from:response)
+                    if request.isEmpty { await cache.disk?.rememberPage(page,data:response) }
+                }
                 guard serial == roomSerial, !Task.isCancelled else { return }
                 result.append(contentsOf:page.items)
                 if let cursor = page.next, result.count < wanted || photoBatches.continues(result) {
@@ -189,7 +199,13 @@ import UserNotifications
         if more, let next { search["before"] = next; search["anchor"] = anchor }
         do {
             repeat {
-                let page = try await client.page(search)
+                let page: Page
+                if !more, result.isEmpty, source.isEmpty, query.isEmpty, category.isEmpty, type.isEmpty,
+                   let revision = session?.revision, let hit = await cache.disk?.firstPage(revision:revision) {
+                    page = hit
+                } else {
+                    page = try await client.page(search)
+                }
                 guard !Task.isCancelled, serial == generation else { return }
                 result.append(contentsOf: page.items)
                 next = page.next

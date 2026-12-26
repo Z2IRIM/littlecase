@@ -78,7 +78,8 @@ xcrun simctl launch booted org.littlecase.mobile
 在 room 点文件或照片，或在历史点文件行进入全屏阅读器。点文件名查看来源、大小、收到时间和到期时间。点右上角下载按钮，将**原件**另存到系统“文件”中选定的位置，分享按钮另行调用系统分享。room 文件卡、历史和详情附件也可直接下载。已导出标记只表示当前连接期间用户曾成功存储，应用不保存目的地，也不追踪系统文件后续的移动与删除。
 
 - 图片覆盖 JPG、JPEG、PNG、HEIC、HEIF、TIF、TIFF、WebP、BMP、AVIF 和 GIF，解码能力取决于系统。图片 MIME 也会尝试解码。只对 6 MB 以内的可见图片自动请求原件生成缩略图。大图可复用本机发送或手动打开时生成的缩略图。点按切换控件，双击或双指缩放。静态图预览长边最多 4096 像素，GIF 逐帧限 2048 像素并可暂停。
-- [连接内缓存](../../ios/App/InboxCache.swift)合并相同的缩略图请求。缩略图和不超过 12 MiB 的原件共享 40 MiB、64 个文件的内存预算，另存最近 20 条纯文字详情。重复打开原件时用授权接口请求首字节并核对范围和总长度。服务返回完整内容时按正常下载校验。内存警告、断开连接时清理缓存。通知、表单和报告仍向服务器取最新内容。
+- [连接内缓存](../../ios/App/InboxCache.swift)合并相同的缩略图请求。缩略图和不超过 12 MiB 的原件共享 40 MiB、64 个文件的内存预算，另存最近 20 条纯文字详情。内存警告释放内存副本。0.7.0 新增[受保护的磁盘缓存](../../ios/App/InboxDisk.swift)，在主应用的 Caches 目录按配对隔离首页和小原件，断开时清理。复用原件需在线请求首字节并核对范围和总长度。服务返回完整内容时按正常下载校验。通知、表单和报告仍向服务器取最新内容。
+- 标题和箭头共享一个无边框按钮。点击右侧速率或「设置 → 传输速率」查看近 30 秒曲线。手动下载中也可在进度旁查看传输情况。口径和验证范围见[速率与缓存记录](../planning/transfer-cache.md)。
 - PDF 使用 PDFKit，左右翻页、缩放或通过缩略图跳转。DOC、DOCX、XLS、XLSX、PPT、PPTX、Pages、Numbers、Key、RTF 使用 [Quick Look](https://developer.apple.com/documentation/quicklook/qlpreviewcontroller)，页内手势、分页与工作表显示由系统和文件决定。
 - TXT、MD、LOG、CSV、TSV、JSON、XML、HTML、JS、TS、CSS、PY 以 UTF-8 源文本阅读，最多 1,000,000 字节，支持调字号、自动换行、全选和按选区投递。不会执行脚本。TXT、MD、JSON、CSV 无法直接读取时仍可尝试 Quick Look。
 - MP3、AAC、WAV、M4A、MP4、MOV、M4V 使用 AVFoundation，支持暂停、播放、拖动和前后十秒。可解码的音频展示按实际音量采样的波形。格式或编码无法打开时，可另存原件。

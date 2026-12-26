@@ -1,6 +1,6 @@
 # 桌面应用
 
-Windows 0.4.0 包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。当前提供开发用压缩包，Windows 尚无发布签名，macOS 仅在安装时本机临时签名。平台覆盖见 [Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
+Windows 0.5.0 包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘收件箱](../../web/src/windows/WindowsRoom.tsx)和[服务管理](../service/console.md)。桌面端使用 Electron 45.8.2，本机运行已打包的页面，不加载服务器提供的脚本。当前提供开发用压缩包，Windows 尚无发布签名，macOS 仅在安装时本机临时签名。平台覆盖见[速率与缓存验证](../planning/transfer-cache.md)、[Windows 面板验证](../planning/windows-room-04.md)和[统一入口验证](../planning/unified-release.md)。
 
 ## 安装与使用
 
@@ -30,7 +30,7 @@ Windows 0.4.0 包含[部署与恢复向导](../../web/src/Start.tsx)、[托盘�
 - 配对后点击通知区域的 LittleCase 图标呼出或收起面板。固定后失焦仍置顶。关闭按钮、Alt+F4 只收起面板，右键托盘图标选择「退出 LittleCase」结束应用。收起保留编辑、阅读与传输状态，设备被撤销时卸载私有界面。
 - [窗口控制](../../desktop/panel.mjs)按[托盘位置](https://www.electronjs.org/docs/latest/api/tray)和[显示器可用区域](https://www.electronjs.org/docs/latest/api/screen)计算逻辑坐标。常规尺寸为 472 × 708，靠近任务栏、留出 10 个逻辑像素，空间不足时收缩。系统文件对话框临时阻止失焦收起。首次连接和 SSH 管理使用普通窗口尺寸，管理视图保留独立权限边界。
 - [复制与保存](../../web/src/windows/RoomActions.tsx)按条目 ID 读取全文。图片从授权预览读取，以原始像素解码，复制静态 PNG。动图、文件格式及元数据需下载原件保留。主进程只接受受信任主框架提交的 PNG 数据，限制为 64 × 1024² 像素和 256 MiB。成功提示等待 [Electron 剪贴板](https://www.electronjs.org/docs/latest/api/clipboard)写入完成。
-- 仅将本机头像、色彩、字号和头像显示偏好写入本地存储。提醒沿用桌面设置。文件规则和设备操作继续使用现有服务接口。
+- 页面本地存储只保存头像、色彩、字号和头像显示偏好。主进程独立管理[加密缓存和传输计数](../planning/transfer-cache.md)，不会把配对密钥、磁盘位置交给网页。提醒沿用桌面设置。文件规则和设备操作继续使用现有服务接口。
 
 ## 构建和边界
 

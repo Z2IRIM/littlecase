@@ -1,9 +1,16 @@
 import UIKit
 import Combine
 
-// One cache per paired inbox. Keep originals in RAM only and write a temporary copy only for a live reader.
+// Keep decoded samples in memory and attach protected disk storage after authentication.
 @MainActor final class InboxCache {
     let imageChanged = PassthroughSubject<String,Never>()
+    private(set) var disk: InboxDisk?
+
+    // The inbox discards this binding on disconnect.
+    func connect(_ device:Connection, serverTime:Double?) async {
+        if disk == nil { disk = InboxDisk(device) }
+        await disk?.heartbeat(serverTime)
+    }
     private struct Record {
         let file: Attachment
         var sample: UIImage?
@@ -80,12 +87,13 @@ import Combine
     }
 
     // Use the exact file acknowledged by the server, including a just-sent picker copy.
-    func remember(_ file:Attachment, url:URL) async {
+    func remember(_ file:Attachment, url:URL, persist:Bool = true) async {
         let current = generation
         let data = await Self.read(url,bytes:file.bytes)
         let sample = file.isPicture ? await ImageSamples.sample(url,limit:660) : nil
-        guard current == generation, !Task.isCancelled else { return }
+        guard current == generation, !Task.isCancelled, !missing(file) else { return }
         retain(file,sample:sample,data:data)
+        if persist, let data { await disk?.remember(file,data:data) }
     }
 
     // Coalesce automatic requests across the room, history and the gallery filmstrip.
@@ -100,9 +108,11 @@ import Combine
         let current = generation
         let task = Task {
             try Task.checkCancellation()
-            let local = LocalOriginal(try await api.save(file))
+            let stored = await disk?.original(file)
             try Task.checkCancellation()
-            await remember(file,url:local.url)
+            let local = LocalOriginal(try await api.save(file,cached:stored))
+            try Task.checkCancellation()
+            await remember(file,url:local.url,persist:stored == nil)
             try Task.checkCancellation()
             return local
         }
@@ -117,17 +127,21 @@ import Combine
         }
     }
 
-    // A reader can join a visible thumbnail download, or revalidate a RAM hit without transferring it again.
+    // A reader may join a running thumbnail download. Both cache tiers need the same online validation.
     func original(_ file:Attachment, api:API, progress:@escaping @Sendable (Int64)->Void) async throws -> LocalOriginal {
         guard file.available, !missing(file), let id = file.id else { throw OriginalUnavailable() }
         if let active = pending[id] { return try await active.value }
         let current = generation
-        let cached = record(file)?.data
+        var cached = record(file)?.data
+        let memoryHit = cached != nil
+        if !memoryHit { cached = await disk?.original(file) }
+        guard current == generation, !missing(file) else { throw CancellationError() }
+        try Task.checkCancellation()
         do {
             let local = LocalOriginal(try await api.save(file,cached:cached,progress:progress))
             try Task.checkCancellation()
             guard current == generation, !missing(file) else { throw CancellationError() }
-            if cached == nil { await remember(file,url:local.url) }
+            if !memoryHit { await remember(file,url:local.url,persist:cached == nil) }
             return local
         } catch {
             if current == generation, error is OriginalUnavailable { invalidate(id) }
@@ -137,6 +151,7 @@ import Combine
 
     // Remove all versions of an unavailable file, including any work still pending.
     private func invalidate(_ id:String) {
+        if let disk { Task { await disk.remove(id) } }
         unavailable.insert(id)
         pending[id]?.cancel()
         records[id] = nil
@@ -152,8 +167,11 @@ import Combine
     // Discard server-confirmed missing data when reconciling lists.
     func reconcile(_ entries:[Entry]) {
         for entry in entries {
-            if let file = entry.file, let id = file.id, !file.available, records[id] != nil || pending[id] != nil {
-                invalidate(id)
+            let files = [entry.file].compactMap { $0 } + (entry.attachments ?? [])
+            for file in files where !file.available {
+                if let id = file.id, !unavailable.contains(id), records[id] != nil || pending[id] != nil || file.state == "missing" {
+                    invalidate(id)
+                }
             }
         }
     }
@@ -168,6 +186,8 @@ import Combine
 
     // A later pairing must not see late completions from the old connection.
     func clear() {
+        if let disk { Task { await disk.clear() } }
+        disk = nil
         generation += 1
         for task in pending.values { task.cancel() }
         pending.removeAll()

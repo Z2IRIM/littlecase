@@ -12,6 +12,15 @@ private enum RoomPage: String, CaseIterable {
     }
 }
 
+private struct TitleBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    // Keep the menu attached to the full title button even with a leading back action.
+    static func reduce(value:inout Anchor<CGRect>?,nextValue:()->Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 // Keep each visited screen mounted so the room's draft and reading position survive navigation.
 struct Home: View {
     @EnvironmentObject private var inbox: Inbox
@@ -21,6 +30,7 @@ struct Home: View {
     @State private var page = RoomPage.room
     @State private var visited: Set<RoomPage> = [.room]
     @State private var devices = false
+    @State private var choosing = false
     @Environment(\.scenePhase) private var phase
     @AppStorage("lc.automaticUpdates") private var automatic = true
     @StateObject private var updates = AppUpdates()
@@ -30,7 +40,7 @@ struct Home: View {
             VStack(spacing:0) {
                 header
                 ZStack {
-                    RoomView(active:page == .room).pageVisible(page == .room)
+                    RoomView(active:page == .room && !choosing).pageVisible(page == .room)
                     if visited.contains(.history) {
                         HistoryView().pageVisible(page == .history)
                     }
@@ -38,8 +48,27 @@ struct Home: View {
                         SettingsView().pageVisible(page == .settings)
                     }
                 }.animation(reduced ? nil : .easeOut(duration:0.18),value:page)
+                    .accessibilityHidden(choosing)
             }
             .roomBackground()
+            .overlayPreferenceValue(TitleBounds.self) { anchor in
+                if let anchor, choosing {
+                    GeometryReader { proxy in
+                        let title = proxy[anchor]
+                        ZStack(alignment:.topLeading) {
+                            Color.black.opacity(0.17).ignoresSafeArea(edges:.bottom)
+                                .onTapGesture { choosing = false }
+                                .accessibilityHidden(true)
+                            navigationMenu
+                                .offset(x:min(title.minX,max(0,proxy.size.width-219)))
+                        }
+                        .padding(.top,title.maxY+5)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(reduced ? nil : .snappy(duration:0.22),value:choosing)
+            .onChange(of:inbox.path) { _,_ in choosing = false }
             .toolbar(.hidden,for:.navigationBar)
             .navigationDestination(for:String.self) { id in
                 EntryDetail(id:id).toolbar(.visible,for:.navigationBar)
@@ -73,47 +102,89 @@ struct Home: View {
 
     // Page changes leave editing without submitting a draft or changing the search.
     private func show(_ target:RoomPage) {
+        choosing = false
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil)
         visited.insert(target)
         page = target
     }
 
+    private var navigationMenu: some View {
+        VStack(spacing:3) {
+            ForEach(RoomPage.allCases,id:\.self) { target in
+                let selected = target == page
+                Button { show(target) } label: {
+                    HStack(spacing:13) {
+                        Image(systemName:target.symbol).frame(width:20).foregroundStyle(Color.accentColor)
+                        Text(target.rawValue).fontWeight(selected ? .semibold : .medium)
+                        if target == .settings && updates.badge {
+                            Circle().fill(Color.accentColor).frame(width:7,height:7)
+                                .accessibilityLabel("有新版本")
+                        }
+                        Spacer(minLength:0)
+                        if selected { Image(systemName:"checkmark").font(.subheadline.bold()) }
+                    }
+                    .font(.system(size:16))
+                    .foregroundStyle(selected ? Color.accentColor : Color.primary)
+                    .padding(.horizontal,13).frame(minHeight:46)
+                    .background(Color.accentColor.opacity(selected ? 0.13 : 0),in:RoundedRectangle(cornerRadius:15))
+                    .contentShape(Rectangle())
+                }.buttonStyle(RoomPress()).accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(7).frame(width:203)
+        .background(RoomStyle.tile,in:RoundedRectangle(cornerRadius:21))
+        .shadow(color:.black.opacity(0.2),radius:18,y:10)
+        .accessibilityAction(.escape) { choosing = false }
+        .transition(reduced ? .identity : .scale(scale:0.92,anchor:.topLeading).combined(with:.opacity))
+    }
+
     private var header: some View {
-        HStack(spacing:12) {
+        HStack(spacing:9) {
             if page != .room {
                 Button { show(.room) } label: {
                     HStack(spacing:4) { Image(systemName:"chevron.left"); Text("room") }
                         .font(.body.weight(.medium)).frame(minHeight:44)
                 }.buttonStyle(RoomPress()).accessibilityLabel("返回 room")
             }
-            Menu {
-                ForEach(RoomPage.allCases,id:\.self) { target in
-                    Button { show(target) } label: {
-                        Label(target == .settings && updates.badge ? "设置 · 有新版本" : target.rawValue,systemImage:target == page ? "checkmark" : target.symbol)
-                    }
-                }
+            Button {
+                choosing.toggle()
             } label: {
                 HStack(spacing:9) {
                     Text(page.rawValue).font(.system(size:page == .room ? 36 : 30,weight:.bold))
                         .tracking(page == .room ? -1.4 : -0.8)
-                    Image(systemName:"chevron.down").font(.system(size:10,weight:.bold))
-                        .foregroundStyle(RoomStyle.caption).frame(width:22,height:22)
-                        .background(Color.secondary.opacity(0.12),in:Circle())
-                }.frame(minHeight:48).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel(page.rawValue+"，切换页面")
+                        .alignmentGuide(VerticalAlignment.center) { size in
+                            let font = UIFont.boldSystemFont(ofSize:page == .room ? 36 : 30)
+                            return size[.firstTextBaseline] - (page == .room ? font.xHeight : font.capHeight)/2
+                        }
+                    Image(systemName:"chevron.down").font(.system(size:14,weight:.bold))
+                        .foregroundStyle(choosing ? Color.accentColor : RoomStyle.caption)
+                        .rotationEffect(.degrees(choosing ? 180 : 0))
+                }.fixedSize().frame(minHeight:48).contentShape(Rectangle())
+            }.buttonStyle(RoomPress()).accessibilityLabel(page.rawValue+"，切换页面")
+                .accessibilityValue(choosing ? "已展开" : "已收起")
+                .anchorPreference(key:TitleBounds.self,value:.bounds) { $0 }
             Spacer(minLength:0)
+            if let api = inbox.client {
+                RateButton(traffic:api.traffic) { choosing = false }
+            }
             if page == .room {
-                Button { devices = true } label: {
-                    HStack(spacing:6) {
+                Divider().frame(height:23)
+                Button { choosing = false; devices = true } label: {
+                    HStack(spacing:5) {
                         Circle().fill(inbox.error.isEmpty && inbox.session != nil ? Color.mint : Color.orange)
                             .frame(width:7,height:7)
-                        Text("\(inbox.session?.devices.count ?? 0) 台设备")
-                        Image(systemName:"chevron.right").font(.caption2)
-                    }.foregroundStyle(RoomStyle.caption).font(.subheadline).frame(minHeight:44)
+                        ViewThatFits(in:.horizontal) {
+                            HStack(spacing:5) {
+                                Text("\(inbox.session?.devices.count ?? 0) 台设备")
+                                Image(systemName:"chevron.right").font(.caption2)
+                            }.fixedSize()
+                            Image(systemName:"desktopcomputer").frame(width:30)
+                        }
+                    }.foregroundStyle(RoomStyle.caption).font(.system(size:13)).frame(minHeight:44)
                 }.buttonStyle(RoomPress()).accessibilityLabel("已配对设备")
                     .accessibilityValue("\(inbox.session?.devices.count ?? 0) 台")
             }
-        }.padding(.horizontal,20).padding(.top,7).padding(.bottom,5)
+        }.padding(.horizontal,19).padding(.top,7).padding(.bottom,5)
     }
 }
 

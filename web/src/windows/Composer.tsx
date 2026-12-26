@@ -1,7 +1,7 @@
-import {useEffect,useRef,useState} from 'react'
+import {useContext,useEffect,useRef,useState} from 'react'
 import {api,receipt,type Notice,type Policy} from '../api'
 import {useUploads} from '../Transfers'
-import {Icon,label} from './RoomActions'
+import {ActiveTransfers,Icon,label} from './RoomActions'
 
 // Keep files staged until explicit send. Text and file operations have separate receipts.
 export function Composer({active,policy,done,notice}:{active:boolean;policy:Policy;done:()=>void;notice:Notice}){
@@ -16,6 +16,14 @@ export function Composer({active,policy,done,notice}:{active:boolean;policy:Poli
   const photos=useRef<HTMLInputElement>(null)
   const op=useRef('')
   const {queue,setQueue,change,add}=useUploads(done)
+  const transfers=useContext(ActiveTransfers)
+
+  // The renderer can finish handing bytes to Electron long before the network write completes.
+  function uploadLabel(op:string){
+    const task=transfers.find(job=>job.direction==='up'&&job.operation===op)
+    if(!task?.total)return ''
+    return ' '+Math.min(99,Math.floor(100*task.bytes/task.total))+'%'
+  }
 
   // Preserve the operation id on uncertain delivery, clearing it only when the draft changes.
   function write(text:string){
@@ -103,7 +111,7 @@ export function Composer({active,policy,done,notice}:{active:boolean;policy:Poli
       {queue.length>0&&<section className="lw-jobs" aria-label="传输记录">
         {queue.map(job=><div className="lw-inline" key={job.op}>
           <span className="lw-info"><strong>{job.file.name}</strong>
-            <small role="status">{job.state}{job.cancel?' '+job.progress+'%':''}</small></span>
+            <small role="status">{job.state}{job.cancel?uploadLabel(job.op):''}</small></span>
           {job.cancel||job.state==='排队中'?
             <button {...label('取消上传')} className="lw-mini" onClick={job.cancel||(()=>change(job.op,{state:'已取消'}))}><Icon name="x"/></button>:
             <>

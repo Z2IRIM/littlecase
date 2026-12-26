@@ -1,0 +1,63 @@
+#root .win-room .lw-head .lw-status::after {display:none}
+#root .win-room button:has(>.lw-wheel) {position:relative}
+#root .win-room .lw-wheel {position:absolute;inset:1px;width:calc(100% - 2px);height:calc(100% - 2px);fill:none;stroke:currentColor;stroke-width:2;rotate:-90deg}
+#root .win-room .lw-wheel circle {transition:stroke-dasharray .4s}
+#root .win-room .lw-wheel+.lw-i {rotate:180deg}
+#root .win-room .lw-head .lw-status {margin:0}
+#root .win-room .lw-head .lw-dot {position:absolute;right:3px;top:3px;box-shadow:0 0 0 2px var(--bg);pointer-events:none;z-index:1}
+#root .win-room .lw-head .lw-meter {height:44px;min-width:40px;margin-left:auto;flex-direction:column;gap:0;color:var(--cap);border-radius:11px;font-variant-numeric:tabular-nums}
+#root .win-room .lw-meter:hover {background:var(--hover)}
+#root .win-room .lw-head:has(.lw-status) .lw-meter {position:relative;padding-inline:4px 12px}
+#root .win-room .lw-head:has(.lw-status) .lw-meter::after {content:"";height:22px;width:1px;position:absolute;right:0;background:var(--hair)}
+#root .win-room .lw-meter .lw-reading ~ .lw-i {display:none}
+#root .win-room [data-speed=up] {color:var(--blue)}
+#root .win-room [data-speed=down] {color:var(--pine)}
+#root .win-room [data-speed=down] .lw-i {rotate:180deg}
+#root .win-room .lw-reading {display:flex;align-items:center;font-size:12px;gap:4px}
+#root .win-room .lw-reading>span {display:flex;align-items:center;gap:4px}
+#root .win-room .lw-reading .lw-i,#root .win-room .lw-speed-job .lw-i {width:16px;height:16px}
+#root .win-room .lw-reading b {color:var(--ink);font-weight:600}
+#root .win-room .lw-reading small {color:var(--cap);font-size:11px}
+#root .win-room .lw-meter .lw-reading {display:grid;grid-template-columns:15px 4.5ch 29px;gap:3px;text-align:right;font-size:11.5px}
+#root .win-room .lw-meter .lw-reading b {text-align:right}
+#root .win-room .lw-meter .lw-reading small {text-align:left}
+#root .win-room .lw-meter .lw-reading .lw-i {width:14px;height:14px}
+#root .win-room .lw-dialog:has(.lw-rates) {max-width:385px}
+#root .win-room .lw-rates {font-variant-numeric:tabular-nums}
+#root .win-room .lw-values {display:grid;grid-template-columns:1fr 1fr;margin:4px 0 15px}
+#root .win-room .lw-values .lw-reading {flex-wrap:wrap;align-items:baseline;gap:0 5px;font-size:13px;font-weight:550}
+#root .win-room .lw-values .lw-reading+.lw-reading {padding-left:15px;border-left:1px solid var(--hair)}
+#root .win-room .lw-values .lw-reading>span {width:100%}
+#root .win-room .lw-values .lw-reading b {font-size:clamp(22px,6cqw,30px);letter-spacing:-.8px}
+#root .win-room .lw-values small {font-size:13px;font-weight:400}
+#root .win-room .lw-scale {display:flex;justify-content:space-between;color:var(--cap);font-size:11px}
+#root .win-room .lw-graph {display:block;width:100%;height:clamp(65px,15dvh,108px);overflow:visible;background:repeating-linear-gradient(to top,var(--hair) 0 1px,transparent 1px 33.333%);margin:5px 0 7px}
+#root .win-room .lw-rates h3 {font-size:15px;margin-top:20px;padding-top:15px;border-top:1px solid var(--hair)}
+#root .win-room .lw-speed-job {margin-top:16px}
+#root .win-room .lw-speed-job>div {display:flex;align-items:center;gap:6px;justify-content:space-between}
+#root .win-room .lw-speed-job strong {margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:550}
+#root .win-room .lw-speed-job small {font-size:12px;color:var(--cap)}
+#root .win-room .lw-speed-job progress {appearance:none;display:block;width:100%;height:5px;margin:8px 0;border:0;border-radius:10px;overflow:hidden}
+#root .win-room .lw-speed-job progress::-webkit-progress-bar {background:var(--hair)}
+#root .win-room .lw-speed-job progress::-webkit-progress-value {background:currentColor;border-radius:10px;transition:width .4s}
+@container lw (max-width:370px) {
+  #root .win-room .lw-head:has(.lw-status) .lw-meter {padding-inline:0}
+  #root .win-room .lw-head:has(.lw-status) .lw-meter::after {display:none}
+  #root .win-room .lw-head .lw-meter .lw-reading {grid-template-columns:12px 4.3ch 25px;font-size:11px;gap:2px}
+  #root .win-room [data-pane=room] .lw-head h1 {font-size:23px}
+}
+@media (pointer:coarse) {
+  @container lw (max-width:350px) {
+    #root .win-room [data-pane=room] .lw-head {padding-left:6px;gap:0}
+    #root .win-room [data-pane=room] .lw-head h1 {font-size:20px}
+  }
+}
+@media (max-height:520px) {
+  #root .win-room .lw-dialog:has(.lw-rates) .lw-bar {padding-block:8px 2px}
+  #root .win-room .lw-dialog:has(.lw-rates) .lw-body {padding-bottom:11px}
+  #root .win-room .lw-rates .lw-values {margin:0 0 4px}
+  #root .win-room .lw-rates .lw-graph {height:50px}
+  #root .win-room .lw-rates h3 {margin-top:6px;padding-top:6px}
+  #root .win-room .lw-speed-job {margin-top:7px}
+  #root .win-room .lw-speed-job progress {margin:4px 0}
+}

@@ -31,6 +31,7 @@ export function Symbols(){
       <symbol id="lw-minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
       <symbol id="lw-x" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
       <symbol id="lw-arrow" viewBox="0 0 24 24"><path strokeWidth="2.5" d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+      <symbol id="lw-wave" viewBox="0 0 24 24"><path d="M2 13h4l3-8 5 14 3-9 2 3h3"/></symbol>
       <symbol id="lw-find" viewBox="0 0 24 24"><circle cx="10.4" cy="10.4" r="7.3"/><path d="m16 16 5 5"/></symbol>
       <symbol id="lw-filter" viewBox="0 0 24 24"><path d="M3 6h18M6 12h12M10 18h4"/></symbol>
       <symbol id="lw-ok" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>

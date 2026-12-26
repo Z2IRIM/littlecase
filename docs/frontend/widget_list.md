@@ -1,5 +1,9 @@
 # 前端组件清单
 
+两端的[传输速率](./inbox-preview.md#传输速率与本地缓存)只用于已配对收件箱。iPhone [标题按钮及菜单](../../ios/App/Home.swift)复用 RoomPress，和设置、下载状态共用[速率视图](../../ios/App/RateMeter.swift)及[按连接分开的文件计数器](../../ios/Shared/FileTraffic.swift)。[加密磁盘缓存](../../ios/App/InboxDisk.swift)由主应用 InboxCache 持有。
+
+Windows [速率表及详情](../../web/src/windows/RateMeter.tsx)复用 RoomDialog 和图标清单。[进度采样](../../desktop/transfer-meter.mjs)在主进程进行，渲染端只读快照。[文件流](../../desktop/transfer-stream.mjs)及[磁盘缓存](../../desktop/inbox-cache.mjs)只通过现有授权请求路径处理字节。
+
 iPhone 的 [Home](../../ios/App/Home.swift) 负责标题菜单、三页状态保留、设备头像、附件标识与颜色。[room 时间流](../../ios/App/Room.swift)与[输入栏](../../ios/App/RoomComposer.swift)处理会话，[历史](../../ios/App/History.swift)处理分类查询，二者共用[附件预览](../../ios/App/FilePreview.swift)和[详情选文](../../ios/App/SelectedText.swift)。[设置](../../ios/App/Settings.swift)和[设备配对](../../ios/App/DeviceSettings.swift)沿用原有权限。这些视图仅在 iPhone 业务中使用。
 
 [关于 LittleCase](../../ios/App/UpdatePanel.swift)只属于 iPhone 设置。读取[更新状态](../../ios/App/AppUpdates.swift)和[版本及校验逻辑](../../ios/App/UpdateRelease.swift)，复用原件下载的无重定向传输、临时文件释放、系统分享和存储选择器。更新包不计入已下载的聊天附件。

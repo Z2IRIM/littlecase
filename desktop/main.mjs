@@ -6,7 +6,8 @@ import { unlink,rename } from 'node:fs/promises'
 import { join,basename } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { randomUUID } from 'node:crypto'
-import { root,uuid,route,trustSystem,instance,fetchOwner } from './transport.mjs'
+import { root,uuid,route,trustSystem,instance,downloadFile } from './transport.mjs'
+import { meter } from './transfer-stream.mjs'
 import { setupWindow,showManagement } from './management.mjs'
 
 protocol.registerSchemesAsPrivileged([{scheme:'littlecase',privileges:{
@@ -43,7 +44,7 @@ async function save(id,name) {
   const temp=choice.filePath+'.'+randomUUID()+'.part'
   let created=false
   try {
-    const response=await fetchOwner('/api/files/'+id+'/content')
+    const response=await downloadFile(id,'/api/files/'+id+'/content')
     if(!response.ok || !response.body)return 'unavailable'
     const out=createWriteStream(temp,{flags:'wx',mode:0o600})
     out.once('open',()=>{created=true})
@@ -131,7 +132,7 @@ else app.whenReady().then(()=>{
     reveal()
     if(win&&args.includes('--manage'))void showManagement()
   })
-  trustSystem()
+  trustSystem(windows?join(app.getPath('userData'),'inbox-cache-v1'):undefined)
   settings=join(app.getPath('userData'),'notify.txt')
   reminders=existsSync(settings) && readFileSync(settings,'utf8')==='on'
   protocol.handle('littlecase',route)
@@ -142,6 +143,7 @@ else app.whenReady().then(()=>{
   action('management',()=>showManagement())
   action('save',save)
   if(windows){
+    action('rates',()=>meter.snapshot())
     action('panel',name=>{
       const result=panel.command(name)
       if(name==='room'||name==='setup')win.emit('panel-ready')

@@ -8,6 +8,33 @@ private class DirectOnly: NSObject, URLSessionTaskDelegate, @unchecked Sendable 
     }
 }
 
+// Task-specific progress leaves the shared connection pool and redirect policy intact.
+private final class FileProgress: DirectOnly, URLSessionDownloadDelegate, @unchecked Sendable {
+    let traffic: FileTraffic
+    let id: UUID
+
+    // Track exactly one network task.
+    init(_ traffic:FileTraffic, _ direction:FileTraffic.Direction, name:String, total:Int64?) {
+        self.traffic = traffic
+        id = traffic.start(direction,name:name,total:total)
+    }
+
+    // Count bytes as URLSession sends the request, not while reading the picker file.
+    func urlSession(_ session:URLSession, task:URLSessionTask, didSendBodyData bytesSent:Int64,
+                    totalBytesSent:Int64, totalBytesExpectedToSend:Int64) {
+        traffic.update(id,bytes:totalBytesSent,total:totalBytesExpectedToSend)
+    }
+
+    // Track automatic thumbnail traffic in the same pool as other authenticated reads.
+    func urlSession(_ session:URLSession, downloadTask:URLSessionDownloadTask, didWriteData bytesWritten:Int64,
+                    totalBytesWritten:Int64, totalBytesExpectedToWrite:Int64) {
+        traffic.update(id,bytes:totalBytesWritten,total:totalBytesExpectedToWrite)
+    }
+
+    // The async download API owns the temporary URL and returns it to save().
+    func urlSession(_ session:URLSession, downloadTask:URLSessionDownloadTask, didFinishDownloadingTo location:URL) {}
+}
+
 // Use the download delegate for real byte counts and keep large files out of memory.
 private final class OriginalRequest: DirectOnly, URLSessionDownloadDelegate, @unchecked Sendable {
     private let progress: @Sendable (Int64) -> Void
@@ -86,6 +113,7 @@ struct OriginalUnavailable: LocalizedError {
 
 struct API {
     let device: Connection
+    let traffic = FileTraffic()
     static let network = URLSession(configuration: .ephemeral, delegate: DirectOnly(), delegateQueue: nil)
 
     // Use system trust and a bare HTTPS origin for all traffic.
@@ -143,9 +171,14 @@ struct API {
     }
 
     // Keep list filters in a POST body and reuse the returned snapshot on pagination.
-    func page(_ query: [String: Any]) async throws -> Page {
+    func pageData(_ query: [String: Any]) async throws -> Data {
         let body = try JSONSerialization.data(withJSONObject:query)
-        return try JSONDecoder().decode(Page.self, from: await data("query","POST",body))
+        return try await data("query","POST",body)
+    }
+
+    // Other clients and filtered queries keep the normal live read path.
+    func page(_ query: [String: Any]) async throws -> Page {
+        try JSONDecoder().decode(Page.self,from:await pageData(query))
     }
 
     // Only the current detail is allowed to render a response.
@@ -178,8 +211,12 @@ struct API {
         r.setValue(name.addingPercentEncoding(withAllowedCharacters:.alphanumerics), forHTTPHeaderField:"X-File-Name")
         r.setValue(op, forHTTPHeaderField:"X-Operation")
         do {
-            let (data, response) = try await Self.network.upload(for:r,fromFile:file)
+            let size = try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize
+            let task = FileProgress(traffic,.up,name:name,total:size.map { Int64($0) })
+            defer { traffic.finish(task.id) }
+            let (data, response) = try await Self.network.upload(for:r,fromFile:file,delegate:task)
             try check(response)
+            if let size { traffic.update(task.id,bytes:Int64(size)) }
             // Older successful responses without item metadata must never trigger an extra upload.
             return try? JSONDecoder().decode(Receipt.self,from:data)
         } catch {
@@ -224,11 +261,22 @@ struct API {
             route.cachePolicy = .reloadIgnoringLocalCacheData
         }
         let (tmp,response): (URL,URLResponse)
-        if let progress, reuse == nil {
-            (tmp,response) = try await OriginalRequest(progress:progress).run(route)
-        } else {
-            // Visible thumbnails and availability checks share the session's connection pool.
+        if reuse != nil {
             (tmp,response) = try await Self.network.download(for:route)
+        } else {
+            let task = FileProgress(traffic,.down,name:file.name,total:file.bytes)
+            defer { traffic.finish(task.id) }
+            if let progress {
+                (tmp,response) = try await OriginalRequest { bytes in
+                    task.traffic.update(task.id,bytes:bytes)
+                    progress(bytes)
+                }.run(route)
+            } else {
+                (tmp,response) = try await Self.network.download(for:route,delegate:task)
+            }
+            if let size = try? tmp.resourceValues(forKeys:[.fileSizeKey]).fileSize {
+                traffic.update(task.id,bytes:Int64(size))
+            }
         }
         defer { try? FileManager.default.removeItem(at:tmp) }
         try Task.checkCancellation()

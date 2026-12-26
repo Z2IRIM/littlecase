@@ -7,8 +7,9 @@ import {Feed,History,type Inspect} from './Feed'
 import {Preferences,AppearanceDialog,useAppearance,type Sheet} from './Preferences'
 import {Reader,type Selection} from './Reader'
 import {picture} from './Picture'
-import {Icon,label} from './RoomActions'
+import {ActiveTransfers,Icon,label} from './RoomActions'
 import {Symbols} from './Symbols'
+import {RateButton,RatePanel,useRates} from './RateMeter'
 import './room.css'
 import './overlays.css'
 import './compact.css'
@@ -42,6 +43,8 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
   const rail=useRef<HTMLElement>(null)
   const shell=useRef<HTMLDivElement>(null)
   const appearance=useAppearance()
+  const rates=useRates()
+  const meter=<RateButton rates={rates} open={()=>open('rates')}/>
   const modal=!!sheet||!!selection
   useEffect(()=>{
     const host=window.littlecase!
@@ -93,6 +96,7 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
     notice('')
   }
   return <main className="win-room" data-theme={appearance.value.theme}>
+    <ActiveTransfers.Provider value={rates.jobs}>
     <div className="lw-window" ref={shell} style={appearance.style}>
       <div className="lw-work">
         <div className="lw-sys">
@@ -109,10 +113,10 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
         <div className="lw-content">
           <section data-pane="room" aria-label="room" hidden={page!=='room'}>
             <div className="lw-head"><h1>room</h1>
+              {meter}
               <div className="lw-status">
                 <span className="lw-dot" data-offline={!online}/>
-                <span>{online?session.devices.length+' 台设备':'正在重连'}</span>
-                <button className="lw-devices" {...label(online?'管理设备':'重新连接')} onClick={online?()=>open('devices'):refresh}>
+                <button className="lw-devices" {...label(online?'管理设备 · '+session.devices.length+' 台设备':'正在重连，点击重新连接')} onClick={online?()=>open('devices'):refresh}>
                   <Icon name={online?'devices':'retry'}/></button>
               </div>
             </div>
@@ -121,21 +125,22 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
             <Composer active={!modal&&page==='room'} policy={session.policy} done={refresh} notice={notice}/>
           </section>
           <section data-pane="history" aria-label="历史" hidden={page!=='history'}>
-            <div className="lw-head"><h1>历史</h1></div>
+            <div className="lw-head"><h1>历史</h1>{meter}</div>
             {history&&<History active={page==='history'} revision={revision} notice={notice} inspect={inspect}/>}
           </section>
           <section data-pane="settings" aria-label="设置" hidden={page!=='settings'}>
-            <div className="lw-head"><h1>设置</h1></div>
+            <div className="lw-head"><h1>设置</h1>{meter}</div>
             {page==='settings'&&<Preferences session={session} online={online} desktop={desktop}
-              open={open} manage={manage} migrate={migrate} notice={notice} value={appearance.value}/>}
+              open={open} manage={manage} migrate={migrate} notice={notice} value={appearance.value} count={rates.jobs.length}/>}
           </section>
         </div>
       </div>
-      {sheet&&(sheet==='appearance'||sheet==='avatar'?<AppearanceDialog avatar={sheet==='avatar'} {...appearance} close={close} message={message}/>:
+      {sheet==='rates'?<RatePanel rates={rates} close={close}/>:sheet&&(sheet==='appearance'||sheet==='avatar'?<AppearanceDialog avatar={sheet==='avatar'} {...appearance} close={close} message={message}/>:
         <Compose key={sheet} panel={sheet} close={close} settings={{desktop,open,manage,migrate}} session={session}
           refresh={refresh} draft="" edit={()=>{}} notice={notice} message={message}/>)}
       {selection&&<Reader key={selection.id} selection={selection} close={close} drafts={drafts} revision={revision} notice={notice} message={message}/>}
       {!modal&&message&&<div className="lw-toast" role="status">{message}</div>}
     </div>
+    </ActiveTransfers.Provider>
   </main>
 }

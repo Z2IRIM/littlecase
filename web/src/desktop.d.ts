@@ -8,6 +8,7 @@ type SetupResult={
 type WindowCommand='room'|'setup'|'pin'|'hide'|'minimize'|'maximize'|'close'|'picking'|'picked'
 interface Window {
   littlecase?: {
+    rates?():Promise<import('./windows/RateMeter').Rates>
     panel?(name:WindowCommand):Promise<boolean|undefined>
     copyImage?(bytes:Uint8Array):Promise<boolean>
     onPanelShow?(callback:()=>void):()=>void

@@ -82,7 +82,7 @@ struct SettingsView: View {
     @AppStorage("lc.appearance") private var mode = "跟随系统"
     @State private var panel: Panel?
     private enum Panel: String, Identifiable {
-        case avatar, appearance, paired, invite, rules, selected, updates
+        case avatar, appearance, paired, invite, rules, selected, updates, rates
         var id: String { rawValue }
     }
 
@@ -110,6 +110,13 @@ struct SettingsView: View {
                     row("已配对设备","desktopcomputer","\(inbox.session?.devices.count ?? 0) 台",.paired)
                     Divider()
                     row("添加设备","qrcode","生成二维码",.invite)
+                    if let api = inbox.client {
+                        Divider()
+                        TimelineView(.periodic(from:.now,by:1)) { _ in
+                            let count = api.traffic.snapshot().jobs.count
+                            row("传输速率","waveform.path.ecg",count > 0 ? "\(count) 项" : "空闲",.rates)
+                        }
+                    }
                 }
                 group("偏好") {
                     row("外观","sun.max",mode,.appearance)
@@ -137,6 +144,8 @@ struct SettingsView: View {
             case .invite, .paired: DeviceSettings(startInviting:active == .invite)
             case .rules: FileRules()
             case .updates: UpdatePanel()
+            case .rates:
+                if let api = inbox.client { RatePanel(traffic:api.traffic) }
             case .selected:
                 VStack(alignment:.leading,spacing:16) {
                     Text("Send to LittleCase").font(.title2.bold())

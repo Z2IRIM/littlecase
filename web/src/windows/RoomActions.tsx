@@ -1,5 +1,8 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react'
+import type {Rates} from './RateMeter'
 import {api,copyText,type Item,type Notice,type Stored} from '../api'
+
+export const ActiveTransfers=createContext<Rates['jobs']>([])
 
 // Use the bundled symbol sheet, including for accessible icon-only actions.
 export function Icon({name}:{name:string}){
@@ -80,6 +83,8 @@ async function save(file:Stored,notice:Notice){
 // Render separate actions beside the content, never nested inside its opening button.
 export function Actions({item,notice,round=false}:{item:Item;notice:Notice;round?:boolean}){
   const file=item.file
+  const transfer=useContext(ActiveTransfers).find(job=>job.direction==='down'&&job.fileId===file?.id)
+  const fraction=transfer?.total?Math.min(1,transfer.bytes/transfer.total):0
   const [copied,feedback]=useState(false)
   const [busy,sending]=useState(false)
   useEffect(()=>{
@@ -99,7 +104,12 @@ export function Actions({item,notice,round=false}:{item:Item;notice:Notice;round
     <Icon key={String(copied)} name={copied?'ok':'copy'}/></button>
   if(file?.state==='ready')return <>
     {file.mime.startsWith('image/')&&button}
-    <button className={round?'lw-round':'lw-mini'} {...label('下载原件')} onClick={()=>save(file,notice)}><Icon name="down"/></button>
+    <button className={round?'lw-round':'lw-mini'} {...label('下载原件')} onClick={()=>save(file,notice)}>
+      {transfer&&<svg className="lw-wheel" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="16" pathLength="1" strokeDasharray={fraction+' 1'}/>
+      </svg>}
+      <Icon name={transfer?'arrow':'down'}/>
+    </button>
   </>
   if(item.type==='text'||item.text)return button
   return null

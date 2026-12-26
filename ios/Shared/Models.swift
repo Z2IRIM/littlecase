@@ -11,6 +11,7 @@ struct Policy: Decodable {
 }
 
 struct Snapshot: Decodable {
+    let now: Double?
     let id: String
     let policy: Policy
     let devices: [Device]
@@ -18,6 +19,8 @@ struct Snapshot: Decodable {
 }
 
 struct Page: Decodable {
+    let revision: Int?
+    let now: Double?
     let items: [Entry]
     let sources: [String]
     let next: Int?

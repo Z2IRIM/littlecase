@@ -102,6 +102,7 @@ struct DownloadButton: View {
 }
 
 struct TransferStatus: View {
+    @EnvironmentObject private var inbox: Inbox
     @ObservedObject var transfer: OriginalTransfer
     let file: Attachment
     let retry: () -> Void
@@ -133,6 +134,9 @@ struct TransferStatus: View {
             HStack {
                 Text("正在下载 · "+file.size)
                 Spacer()
+                if let traffic = inbox.client?.traffic {
+                    RateButton(traffic:traffic)
+                }
                 Text("\(transfer.percent)%").monospacedDigit()
             }.font(.subheadline).foregroundStyle(.secondary)
             ProgressView(value:Double(transfer.percent),total:100).accessibilityLabel("下载进度")
