@@ -15,7 +15,7 @@ struct PairDevice: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:18) {
-                    Text("连接到 room").font(.largeTitle.bold())
+                    Text("连接到 Box").font(.largeTitle.bold())
                     Text("从已连接的设备获取一次性配对码。").font(.subheadline).foregroundStyle(.secondary)
                     Button { Task { await scan() } } label: {
                         Label("扫码添加",systemImage:"qrcode.viewfinder").frame(maxWidth:.infinity,minHeight:36)

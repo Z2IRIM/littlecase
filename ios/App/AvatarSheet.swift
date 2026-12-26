@@ -3,6 +3,8 @@ import SwiftUI
 // Store only the local drawing's stable key. Names and authorization stay on the device record.
 enum AnimalAvatar: String, CaseIterable {
     case cat, bunny, bear, puppy, panda, penguin
+    case fox, tiger, koala, frog, duck, owl
+    case deer, seal, hamster, raccoon, lion, sheep
 
     var image: Image { Image("avatar-"+rawValue).renderingMode(.original) }
     var name: String {
@@ -13,6 +15,18 @@ enum AnimalAvatar: String, CaseIterable {
         case .puppy: return "小狗"
         case .panda: return "熊猫"
         case .penguin: return "企鹅"
+        case .fox: return "狐狸"
+        case .tiger: return "小虎"
+        case .koala: return "考拉"
+        case .frog: return "青蛙"
+        case .duck: return "小鸭"
+        case .owl: return "猫头鹰"
+        case .deer: return "小鹿"
+        case .seal: return "海豹"
+        case .hamster: return "仓鼠"
+        case .raccoon: return "浣熊"
+        case .lion: return "狮子"
+        case .sheep: return "绵羊"
         }
     }
 }
@@ -26,12 +40,12 @@ struct AvatarSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:23) {
+                LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:16) {
                     ForEach(AnimalAvatar.allCases,id:\.self) { item in
                         option(item)
                     }
                 }.padding(.top,16)
-                Text(visible ? "仅在这台 iPhone 上显示。" : "room 已隐藏头像，可在“外观”中打开。")
+                Text(visible ? "仅在这台 iPhone 上显示。" : "Box 已隐藏头像，可在“外观”中打开。")
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth:.infinity,alignment:.leading).padding(.top,22)
             }
@@ -39,7 +53,7 @@ struct AvatarSheet: View {
             .navigationTitle("本机头像").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("完成") { dismiss() } }
         }
-        .presentationDetents([.height(365),.large])
+        .presentationDetents([.large])
         .sensoryFeedback(.selection,trigger:avatar)
     }
 

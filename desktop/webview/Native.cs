@@ -19,7 +19,9 @@ internal static class Preferences
         var theme=input.GetProperty("theme").GetString();
         var size=input.GetProperty("size").GetInt32();
         var avatars=input.GetProperty("avatars").GetBoolean();
-        if(avatar is not ("cat" or "bunny" or "bear" or "puppy" or "panda" or "penguin")
+        if(avatar is not ("cat" or "bunny" or "bear" or "puppy" or "panda" or "penguin"
+            or "fox" or "tiger" or "koala" or "frog" or "duck" or "owl"
+            or "deer" or "seal" or "hamster" or "raccoon" or "lion" or "sheep")
             ||tone is not ("pine" or "blue" or "iris" or "rock")
             ||theme is not ("light" or "dark" or "system")||size is not (14 or 15 or 17))
             throw new InvalidDataException();

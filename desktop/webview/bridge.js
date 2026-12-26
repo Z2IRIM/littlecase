@@ -28,6 +28,16 @@
     else task?.resolve(data.result)
   })
   if(admin){
+    // Only the Windows console replaces the shared header mark.
+    document.addEventListener('DOMContentLoaded',()=>{
+      const original=document.querySelector('#lc-private-console .brand svg')
+      if(!original)return
+      const mark=new Image(31,31)
+      mark.alt=''
+      mark.style.borderRadius='23%'
+      mark.onload=()=>original.replaceWith(mark)
+      mark.src='/LittleCaseMark.svg'
+    },{once:true})
     window.consoleBridge=Object.freeze({
       integrated:true,call:input=>invoke('manage',input),
       onUpdate:fn=>listen('upgrade-progress',fn),exit:()=>invoke('exit-management'),

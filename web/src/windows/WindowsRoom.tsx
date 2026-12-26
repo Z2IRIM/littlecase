@@ -18,7 +18,8 @@ import './windows.css'
 
 type Props={session:Session;revision:number;online:boolean;refresh:()=>void;desktop:SetupResult
   invite:boolean;manage:()=>void;migrate:()=>void}
-const pages=[['room','room','chat'],['history','历史','history'],['settings','设置','gear']]
+const roomTitle='Box'
+const pages=[['room',roomTitle,'chat'],['history','历史','history'],['settings','设置','gear']]
 
 // Setup and the separate administrative renderer retain a draggable title bar and window controls.
 export function WindowsTitle(){
@@ -115,15 +116,15 @@ export function WindowsRoom({session,revision,online,desktop,invite,manage,migra
           <button {...label('收起面板')} onClick={()=>window.littlecase?.panel?.('hide')}><Icon name="x"/></button>
         </div>
         <nav className="lw-rail" ref={rail} aria-label="主导航">
-          <div className="lw-brand"><svg width="25" height="25" aria-label="LittleCase"><use href="#lw-brand"/></svg></div>
+          <div className="lw-brand" role="img" aria-label="LittleCase"/>
           <span className="lw-track"/>
           {pages.map(([key,title,icon])=><button key={key} {...label(title)} aria-current={page===key?'page':undefined}
             onClick={()=>{if(key==='history')visited(true);go(key)}}><Icon name={icon}/>
             {key==='settings'&&updates.state?.offer&&<span className="lw-upgrade-dot" aria-label="有新版本"/>}</button>)}
         </nav>
         <div className="lw-content">
-          <section data-pane="room" aria-label="room" hidden={page!=='room'}>
-            <div className="lw-head"><h1>room</h1>
+          <section data-pane="room" aria-label={roomTitle} hidden={page!=='room'}>
+            <div className="lw-head"><h1>{roomTitle}</h1>
               {meter}
               <div className="lw-status">
                 <span className="lw-dot" data-offline={!online}/>

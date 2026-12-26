@@ -86,6 +86,12 @@ internal sealed class DocumentView : WebView2
         }
         var path=url.StartsWith(entry,StringComparison.Ordinal)?url[entry.Length..]:"!";
         if(path=="")path="index.html";
+        // The isolated console only accepts same-origin images. Serve this one embedded asset locally.
+        if(admin && path=="LittleCaseMark.svg" && e.Request.Method=="GET" && e.ResourceContext==CoreWebView2WebResourceContext.Image){
+            var mark=Assembly.GetExecutingAssembly().GetManifestResourceStream("LittleCaseMark.svg")!;
+            e.Response=CoreWebView2.Environment.CreateWebResourceResponse(mark,200,"OK",Headers+"Content-Type: image/svg+xml");
+            return;
+        }
         if(e.Request.Method=="GET" && Regex.IsMatch(path,@"\A(index\.html|assets/[a-zA-Z0-9_.-]+\.(js|css))\z")){
             var file=Path.Combine(bundle,path);
             if(File.Exists(file)){

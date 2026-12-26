@@ -1,7 +1,7 @@
 @container lw (max-width:650px) {
   #root .win-room .lw-rail {width:55px;padding:5px 6px 10px;gap:8px}
   #root .win-room .lw-track {left:6px;right:6px}
-  #root .win-room .lw-head {min-height:58px;padding:0 89px 0 var(--lw-pad)}
+  #root .win-room .lw-head {min-height:58px;padding-top:0}
   #root .win-room [data-pane=room] .lw-head h1 {font-size:30px;letter-spacing:-1.1px}
   #root .win-room .lw-head h1 {font-size:24px}
   #root .win-room .lw-status {margin-right:0;gap:5px;font-size:13px}
@@ -58,7 +58,7 @@
   #root .win-room .lw-sys {right:4px}
   #root .win-room .lw-head {padding-right:80px;gap:4px}
   #root .win-room .lw-status {font-size:12px;gap:3px}
-  #root .win-room .lw-rail .lw-brand svg {width:23px;height:23px}
+  #root .win-room .lw-rail .lw-brand::before {width:23px;height:23px}
   #root .win-room .lw-row {gap:5px}
   #root .win-room .lw-user,#root .win-room .lw-av {width:29px;height:29px}
   #root .win-room .lw-head h1 {font-size:23px}
@@ -84,7 +84,7 @@
   #root .win-room .lw-sys {top:7px;gap:0;right:3px}
   #root .win-room .lw-sys button {width:44px;height:44px}
   #root .win-room .lw-rail button,#root .win-room .lw-rail .lw-track {height:44px}
-  #root .win-room .lw-head {padding-right:90px}
+  #root .win-room .lw-head {padding-right:94px}
   #root .win-room .lw-status {gap:2px}
   #root .win-room .lw-status::after {display:none}
   #root .win-room :is(.lw-mini,.lw-round,.lw-nav,.lw-tool,.lw-close,.lw-devices,.lw-choices button,.lw-primary,.lw-secondary,.lw-count button) {min-width:44px;min-height:44px}

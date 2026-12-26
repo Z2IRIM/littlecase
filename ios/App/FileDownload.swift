@@ -137,7 +137,10 @@ struct TransferStatus: View {
                 if let traffic = inbox.client?.traffic {
                     RateButton(traffic:traffic)
                 }
-                Text("\(transfer.percent)%").monospacedDigit()
+                // Reserve the full percentage width so progress never displaces the meter.
+                Text("100%").hidden().overlay(alignment:.trailing) {
+                    Text("\(transfer.percent)%")
+                }.monospacedDigit().fixedSize()
             }.font(.subheadline).foregroundStyle(.secondary)
             ProgressView(value:Double(transfer.percent),total:100).accessibilityLabel("下载进度")
         }

@@ -22,32 +22,28 @@ struct RateButton: View {
 
     var body: some View {
         TimelineView(.periodic(from:.now,by:1)) { _ in
-            let snapshot = traffic.snapshot()
-            let visible = Direction.allCases.filter { dir in
-                snapshot.latest[dir] > 0 || snapshot.jobs.contains { $0.direction == dir }
-            }
+            let latest = traffic.snapshot().latest
             Button { opening(); detail = true } label: {
                 VStack(alignment:.leading,spacing:1) {
-                    if visible.isEmpty {
-                        Image(systemName:"waveform.path.ecg").font(.system(size:19))
-                    }
-                    ForEach(visible,id:\.self) { dir in
-                        let reading = rate(snapshot.latest[dir])
+                    // Keep the same three columns when either direction is idle or changes unit.
+                    ForEach(Direction.allCases,id:\.self) { dir in
+                        let reading = rate(latest[dir])
                         HStack(spacing:3) {
                             Image(systemName:dir.arrow).foregroundStyle(dir.color).fontWeight(.bold)
                                 .frame(width:13)
                             Text(reading.0).monospacedDigit().fontWeight(.semibold)
-                                .foregroundStyle(Color.primary).frame(minWidth:28,alignment:.trailing)
-                            Text(reading.1)
+                                .foregroundStyle(Color.primary).minimumScaleFactor(0.75)
+                                .frame(width:42,alignment:.trailing)
+                            Text(reading.1).frame(width:32,alignment:.leading)
                         }.font(.system(size:11.5)).frame(height:16)
                     }
                 }
                 .foregroundStyle(RoomStyle.caption)
-                .frame(minWidth:44,minHeight:44).fixedSize().contentShape(Rectangle())
+                .lineLimit(1).frame(height:44).fixedSize().contentShape(Rectangle())
             }
             .buttonStyle(RoomPress()).accessibilityLabel("传输速率")
-            .accessibilityValue(visible.isEmpty ? "暂无传输" : visible.map { dir in
-                let value = rate(snapshot.latest[dir])
+            .accessibilityValue(Direction.allCases.map { dir in
+                let value = rate(latest[dir])
                 return dir.name + value.0 + " " + value.1
             }.joined(separator:"，"))
         }

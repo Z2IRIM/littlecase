@@ -2,9 +2,9 @@
 
 LittleCase 是一个自托管的私人收件箱。你可以在电脑上放入文件，关机后用手机取走，也可以从手机发回一段文字，在电脑上一键复制。
 
-**服务端 0.9.0，[Windows 0.8.2](./docs/planning/windows-webview2.md)，[iPhone 0.7.1](./docs/planning/transfer-cache.md#iphone-071)。** 在 room 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对、外观与 [iPhone 更新](./docs/frontend/ios.md#检查更新)。配对设备可下载管理员发布的待签 IPA。详见[客户端更新](./docs/planning/client-updates.md)和[原件到期与维护](./docs/planning/expiry-09.md)。
+**服务端 0.9.0，[Windows 0.9.0](./docs/planning/box-clients.md)，[iPhone 0.8.0](./docs/planning/box-clients.md)。** 在 Box 按设备收发消息、图片和文件。在历史中按来源查找内容，在设置中管理配对、外观与 [iPhone 更新](./docs/frontend/ios.md#检查更新)。配对设备可下载管理员发布的待签 IPA。详见[客户端更新](./docs/planning/client-updates.md)和[原件到期与维护](./docs/planning/expiry-09.md)。
 
-在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。Windows 0.8.2 发行包内置服务端 0.9.0。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[桌面验证与回退](./docs/planning/unified-release.md)。
+在[桌面应用](./docs/frontend/desktop.md)选择「部署到我的 VPS」，按提示核对 SSH 身份、域名和文件规则。Windows 0.9.0 发行包内置服务端 0.9.0。已有服务可用配对信息连接，管理电脑可通过 SSH 找回权限。默认只提供 API，浏览器直接打开域名返回 404。详见[部署手册](./docs/service/operations.md)和[桌面验证与回退](./docs/planning/unified-release.md)。
 
 ## 使用方式
 

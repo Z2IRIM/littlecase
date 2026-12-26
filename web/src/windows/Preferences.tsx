@@ -4,7 +4,11 @@ import type {Session,Notice} from '../api'
 import type {Panel} from '../Compose'
 import {Icon,label,RoomDialog} from './RoomActions'
 
-const animals={cat:'小猫',bunny:'小兔',bear:'小熊',puppy:'小狗',panda:'熊猫',penguin:'企鹅'}
+const animals={
+  cat:'小猫',bunny:'小兔',bear:'小熊',puppy:'小狗',panda:'熊猫',penguin:'企鹅',
+  fox:'狐狸',tiger:'小虎',koala:'考拉',frog:'青蛙',duck:'小鸭',owl:'猫头鹰',
+  deer:'小鹿',seal:'海豹',hamster:'仓鼠',raccoon:'浣熊',lion:'狮子',sheep:'绵羊'
+}
 const tones={pine:'海松',blue:'钴蓝',iris:'鸢尾',rock:'岩灰'}
 const themes={system:'跟随系统',light:'浅色',dark:'深色'}
 const sizes={14:'小',15:'标准',17:'大'}
@@ -41,7 +45,7 @@ export function useAppearance(){
   return {value,change,style}
 }
 
-// Share the six bundled iPhone assets without allowing external SVG sources.
+// Share the bundled iPhone artwork without allowing external SVG sources.
 export function Avatar({name}:{name:string}){
   if(!artwork.has(name)){
     const svg=files['../../../ios/App/Assets.xcassets/avatar-'+name+'.imageset/'+name+'.svg']

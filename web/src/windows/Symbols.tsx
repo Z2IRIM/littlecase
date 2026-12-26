@@ -1,13 +1,19 @@
-// Static, locally bundled artwork for the Windows tray and its icon buttons.
+import {useLayoutEffect} from 'react'
+import mark from '../../../ios/App/Assets.xcassets/LittleCaseMark.imageset/LittleCaseMark.svg?raw'
+
+// Share the packaged mark between the Windows setup screens and the paired panel.
 export function Symbols(){
+  useLayoutEffect(()=>{
+    const root=document.getElementById('root')!
+    const url=URL.createObjectURL(new Blob([mark],{type:'image/svg+xml'}))
+    root.style.setProperty('--lw-mark','url("'+url+'")')
+    return ()=>{
+      root.style.removeProperty('--lw-mark')
+      URL.revokeObjectURL(url)
+    }
+  },[])
   return <svg aria-hidden="true" width="0" height="0" className="lw-symbols">
     <defs>
-      <symbol id="lw-brand" viewBox="0 0 36 36">
-        <rect width="36" height="36" rx="10" fill="#365be0"/>
-        <path d="M9 10.3 21.2 7a2 2 0 0 1 2.4 1.4L26 18 10 21Z" fill="white" opacity=".5"/>
-        <rect x="9" y="11" width="18" height="14" rx="2.5" fill="white" opacity=".83"/>
-        <path d="M6.6 17.5h6.6l2.3 3.6h5l2.3-3.6h6.6v7.3a3 3 0 0 1-3 3H9.6a3 3 0 0 1-3-3Z" fill="white" stroke="#365be0" strokeWidth="1.5"/>
-      </symbol>
       <symbol id="lw-chat" viewBox="0 0 24 24"><path d="M6.5 19 3 21l.9-5A9 9 0 0 1 2 10.8C2 5.9 6.5 2.6 12 2.6s10 3.3 10 8.2-4.5 8.6-10 8.6a14 14 0 0 1-5.5-.4Z"/><path strokeWidth="2.6" d="M7.5 11h.01M12 11h.01M16.5 11h.01"/></symbol>
       <symbol id="lw-history" viewBox="0 0 24 24"><path d="M3 10a9.25 9.25 0 1 1 .9 6.5M3 5v5h5M12 7v5l3.4 2"/></symbol>
       <symbol id="lw-gear" viewBox="0 0 24 24"><path d="m10 2-.6 2.2-2.1 1.3-2.3-.6-2 3.5 1.7 1.7v3.5L3 15.4l2 3.5 2.3-.6 2.1 1.3.6 2.3h4l.6-2.3 2.1-1.3 2.3.6 2-3.5-1.7-1.8v-3.5L21 8.4l-2-3.5-2.3.6-2.1-1.3L14 2z"/><circle cx="12" cy="12" r="3.6"/></symbol>

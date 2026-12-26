@@ -40,9 +40,10 @@
 #root .win-room [data-do=pin] svg {transition:transform .25s var(--lw-spring)}
 #root .win-room [data-do=pin][aria-pressed=true] svg {transform:rotate(-38deg);fill:currentColor}
 #root .win-room .lw-brand {display:grid;place-items:center;flex:none;height:47px;margin-bottom:3px}
+#root .win-room .lw-brand::before {content:"";width:25px;height:25px;background:var(--lw-mark) center/cover;border-radius:23%}
 #root .win-room .lw-content {min-width:0;flex:1;background:radial-gradient(ellipse 420px 320px at 100% 100%,var(--soft),transparent),var(--bg);position:relative}
 #root .win-room [data-pane] {position:absolute;inset:0;display:flex;flex-direction:column;min-width:0}
-#root .win-room .lw-head {min-height:67px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px var(--lw-pad) 0}
+#root .win-room .lw-head {min-height:67px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 89px 0 var(--lw-pad)}
 #root .win-room .lw-head h1 {font-size:29px;font-weight:700;line-height:1.18;letter-spacing:-.8px}
 #root .win-room [data-pane="room"] h1 {font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-size:36px;font-weight:750;letter-spacing:-1.5px}
 #root .win-room .lw-status {position:relative;display:flex;align-items:center;gap:7px;color:var(--cap);font-size:14px;margin-right:-7px}

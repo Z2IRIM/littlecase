@@ -1,7 +1,7 @@
 import SwiftUI
 
 private enum RoomPage: String, CaseIterable {
-    case room, history = "历史", settings = "设置"
+    case room = "Box", history = "历史", settings = "设置"
 
     var symbol: String {
         switch self {
@@ -15,7 +15,7 @@ private enum RoomPage: String, CaseIterable {
 private struct TitleBounds: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
 
-    // Keep the menu attached to the full title button even with a leading back action.
+    // Anchor the page menu to the full current title button.
     static func reduce(value:inout Anchor<CGRect>?,nextValue:()->Anchor<CGRect>?) {
         value = nextValue() ?? value
     }
@@ -140,12 +140,6 @@ struct Home: View {
 
     private var header: some View {
         HStack(spacing:9) {
-            if page != .room {
-                Button { show(.room) } label: {
-                    HStack(spacing:4) { Image(systemName:"chevron.left"); Text("room") }
-                        .font(.body.weight(.medium)).frame(minHeight:44)
-                }.buttonStyle(RoomPress()).accessibilityLabel("返回 room")
-            }
             Button {
                 choosing.toggle()
             } label: {
@@ -154,7 +148,7 @@ struct Home: View {
                         .tracking(page == .room ? -1.4 : -0.8)
                         .alignmentGuide(VerticalAlignment.center) { size in
                             let font = UIFont.boldSystemFont(ofSize:page == .room ? 36 : 30)
-                            return size[.firstTextBaseline] - (page == .room ? font.xHeight : font.capHeight)/2
+                            return size[.firstTextBaseline] - font.capHeight/2
                         }
                     Image(systemName:"chevron.down").font(.system(size:14,weight:.bold))
                         .foregroundStyle(choosing ? Color.accentColor : RoomStyle.caption)

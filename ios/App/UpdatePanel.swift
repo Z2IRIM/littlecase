@@ -15,8 +15,9 @@ struct UpdatePanel: View {
                 VStack(alignment:.leading,spacing:15) {
                     VStack(alignment:.leading,spacing:0) {
                         HStack(spacing:12) {
-                            Image(systemName:"tray.fill").font(.title2).foregroundStyle(Color.accentColor)
-                                .frame(width:44,height:44).background(Color.accentColor.opacity(0.12),in:Circle())
+                            Image("LittleCaseMark").resizable().frame(width:44,height:44)
+                                .clipShape(RoundedRectangle(cornerRadius:10,style:.continuous))
+                                .accessibilityHidden(true)
                             VStack(alignment:.leading,spacing:3) {
                                 Text("LittleCase").font(.headline)
                                 Text((AppVersion.installed?.title ?? "版本未知") + " · 稳定版")

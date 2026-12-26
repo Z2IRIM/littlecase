@@ -8,6 +8,9 @@
 #root .win-title svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6}
 #root:has(.win-room) .win-title:not(.win-admin),#root:has(.win-admin) .win-room {display:none}
 #root .win-title ~ :is(.lc-setup,.connect-page) {min-height:calc(100dvh - 34px)}
+/* The setup screen also runs outside Windows, where it keeps the original mark. */
+#root .win-title ~ :is(.lc-setup,.connect-page) .lc-brand svg {display:none}
+#root .win-title ~ :is(.lc-setup,.connect-page) .lc-brand::before {content:"";width:33px;height:33px;background:var(--lw-mark) center/cover;border-radius:23%}
 #root .win-room .lw-window {--brand:var(--tint);--paper:var(--tile);--field:var(--rail);--dim:var(--cap);--edge:var(--hair);--rule:var(--hair);--action:var(--tint)}
 #root .win-room[data-theme=dark] {color-scheme:dark}
 #root .win-room[data-theme=light] {color-scheme:light}

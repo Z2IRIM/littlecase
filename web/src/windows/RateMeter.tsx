@@ -92,18 +92,16 @@ function remaining(job:Job){
 function Reading({rates,dir,compact=false}:{rates:Rates;dir:Direction;compact?:boolean}){
   const last=rates.history.at(-1)
   const speed=rates.live?.[dir]??(last&&last.age<2?last[dir]:0)
-  if(compact&&!speed&&!rates.jobs.some(job=>job.direction===dir))return null
   const [value,unit]=rate(speed)
   return <span data-speed={dir} className="lw-reading">
     <span><Icon name="arrow"/>{!compact&&names[dir]}</span><b>{value}</b><small>{unit}</small>
   </span>
 }
 
-// Collapse to one waveform at rest. Completed short transfers remain visible in the history.
+// The two fixed rows remain mounted even when neither direction has traffic.
 export function RateButton({rates,open}:{rates:Rates;open:()=>void}){
   return <button className="lw-meter" {...label('传输速率')} onClick={open}>
     {directions.map(dir=><Reading key={dir} rates={rates} dir={dir} compact/>)}
-    <Icon name="wave"/>
   </button>
 }
 
